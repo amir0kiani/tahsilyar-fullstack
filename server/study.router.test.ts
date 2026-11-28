@@ -143,6 +143,7 @@ describe("study AI procedures", () => {
     await expect(caller.study.chat({ message: "برای امروز چه برنامه‌ای پیشنهاد می‌کنی؟" }))
       .rejects.toMatchObject({ code: "TOO_MANY_REQUESTS", message: "سهمیه ماهانه این قابلیت در اشتراک پلاس به پایان رسیده است." });
     expect(invokeLLMMock).not.toHaveBeenCalled();
+    expect(dbMocks.addConversationMessage).not.toHaveBeenCalled();
   });
   it("refunds a Plus monthly reservation when the AI provider fails", async () => {
     const { consumeQuotaForUser, refundQuotaForUser } = await import("./monetization");
