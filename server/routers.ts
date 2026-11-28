@@ -290,7 +290,6 @@ export const appRouter = router({
 
         const conversation = await getOrCreateConversation(ctx.user.id);
         const storedHistory = conversation ? await getRecentConversationMessages(ctx.user.id, conversation.id) : [];
-        if (conversation) await addConversationMessage({ conversationId: conversation.id, userId: ctx.user.id, role: "user", content: input.message });
         const history = storedHistory.map((message) => ({ role: message.role, content: message.content }));
         const profileContext = Object.entries(profileAnswers).map(([key, value]) => `${key}: ${value}`).join("؛ ");
         const planRange = detectPlanRange(input.message) ?? input.planRange;
@@ -307,6 +306,8 @@ export const appRouter = router({
           quotaWasPaid = quota.paid;
           if (!quota.allowed) { const message = quota.paid ? (quota.reason === "monthly_limit" ? "سهمیه ماهانه این قابلیت در اشتراک پلاس به پایان رسیده است." : "سهمیه این قابلیت برای اشتراک فعال تنظیم نشده است؛ لطفاً با پشتیبانی تماس بگیر.") : (quota.reason === "daily_limit" ? "اعتبار امروز این قابلیت تمام شده است." : "اعتبار رایگان امروزت فعال نیست یا هفت نوبت این ماه را استفاده کرده‌ای. برای ادامه، اشتراک پلاس را فعال کن."); throw new TRPCError({ code: "TOO_MANY_REQUESTS", message }); }
         }
+        // Persist only after quota admission so denied requests do not leave unanswered user messages.
+        if (conversation) await addConversationMessage({ conversationId: conversation.id, userId: ctx.user.id, role: "user", content: input.message });
         if (requestsPlanUpdate && Object.keys(profileAnswers).length < 7) {
           assistantText = "برای ساخت یا اصلاح برنامهٔ دقیق، ابتدا باید اطلاعات تحصیلی‌ات را کامل کنی. پایه و رشته، زمان مطالعه، دروس اولویت‌دار، هدف و امتحان پیش‌رو را در بخش برنامه‌ریزی ثبت کن.";
         } else if (requestsPlanUpdate) {
