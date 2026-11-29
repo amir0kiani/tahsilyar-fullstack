@@ -63,7 +63,9 @@ describe("curriculum and assessment question bank", () => {
         question.reviewerNote?.includes("سؤال تألیفی")
       )) || question.sourceStatus === "sample-authored";
       if (uploadedSource) {
-        expect(question.sourceQuestionNumber).toBeTruthy();
+        expect(question.sourceStatus).toBe("pending-review");
+        expect(question.sourceQuestionNumber).toBeUndefined();
+        expect(question.reviewerNote).toContain("pending-review");
       } else if (authoredReviewed) {
         expect(question.reviewerNote).toContain("تألیفی");
       } else {
@@ -3559,4 +3561,16 @@ it("completes all three shared Grade 12 Vision 3 lessons with five verified ques
     )).toHaveLength(20);
   });
 
+});
+
+describe("Grade 12 uploaded compilation provenance", () => {
+  it("keeps uploaded compilations pending until original exam provenance is traceable", () => {
+    const uploadedGrade12 = verifiedQuestions.filter((question) =>
+      question.grade === "دوازدهم" && question.sourceTitle?.includes("(فایل ارسالی کاربر)")
+    );
+    expect(uploadedGrade12.length).toBeGreaterThan(0);
+    expect(uploadedGrade12.every((question) => question.sourceStatus === "pending-review")).toBe(true);
+    expect(uploadedGrade12.every((question) => question.sourceQuestionNumber === undefined)).toBe(true);
+    expect(uploadedGrade12.every((question) => question.reviewerNote?.includes("pending-review"))).toBe(true);
+  });
 });
