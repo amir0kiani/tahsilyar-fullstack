@@ -345,6 +345,9 @@ export const appRouter = router({
               .join("\\n")
               .slice(-1500);
             const curriculumText = curriculum.join("، ");
+            const currentPlanContext = currentPlan && !studentContext.contextText.includes(cleanContext(currentPlan.title, 120))
+              ? `برنامهٔ فعلی ذخیره‌شده:\n${formatPlanForChat(currentPlan)}`
+              : "";
             const planResponse = await invokeLLM({
               model: "gemini-3-flash-preview",
               messages: [
@@ -354,7 +357,7 @@ export const appRouter = router({
                 },
                 {
                   role: "user",
-                  content: `درخواست فعلی دانش‌آموز:\n${input.message}\n\nبازهٔ نهایی برنامه: ${planRange}\n\nبرای اطلاعات پروفایل، برنامه و عملکرد از زمینهٔ شناختی پیام سیستم استفاده کن و آن را دوباره حدس نزن.\n\nسابقهٔ مرتبط گفت‌وگو:\n${recentConversationContext || "سابقهٔ مرتبطی وجود ندارد."}\n\nبرنامهٔ جدید باید از نظر درس، روز، ساعت، مبحث و مدت قابل اجرا باشد. قبل از خروجی، تک‌تک تغییرات درخواستی را با برنامهٔ فعلی تطبیق بده و در sessions اعمال کن. از ساختن اطلاعات شخصی یا امتحانِ اعلام‌نشده خودداری کن.`,
+                  content: `درخواست فعلی دانش‌آموز:\n${input.message}\n\nبازهٔ نهایی برنامه: ${planRange}\n\nبرای اطلاعات پروفایل، برنامه و عملکرد از زمینهٔ شناختی پیام سیستم استفاده کن و آن را دوباره حدس نزن.\n\nسابقهٔ مرتبط گفت‌وگو:\n${recentConversationContext || "سابقهٔ مرتبطی وجود ندارد."}\n\n${currentPlanContext}\n\nبرنامهٔ جدید باید از نظر درس، روز، ساعت، مبحث و مدت قابل اجرا باشد. قبل از خروجی، تک‌تک تغییرات درخواستی را با برنامهٔ فعلی تطبیق بده و در sessions اعمال کن. از ساختن اطلاعات شخصی یا امتحانِ اعلام‌نشده خودداری کن.`,
                 },
               ],
               responseFormat: { type: "json_schema", json_schema: { name: "updated_study_plan", strict: true, schema: planSchema } },
