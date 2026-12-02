@@ -188,14 +188,18 @@ const formatPlanForChat = (plan: { title: string; summary: string; focusTip: str
   return [plan.title, plan.summary, schedule ? `جزئیات برنامه:\n\n${schedule}` : "", plan.focusTip ? `نکتهٔ مهم: ${plan.focusTip}` : ""].filter(Boolean).join("\n\n");
 };
 
-async function loadStudentContext(userId: number, requestAnswers?: Record<string, string>) {
+async function loadStudentContext(
+  userId: number,
+  requestAnswers?: Record<string, string>,
+  fallbackProfileAnswers?: Record<string, string>,
+) {
   try {
     const snapshot = await getStudentContextSnapshot(userId);
     return buildStudentContext(snapshot, { requestAnswers });
   } catch (error) {
-    // Context is an enhancement: existing AI routes must remain available if a context read fails.
-    console.warn("[AI Context] Snapshot unavailable; using request-only context:", error);
-    return buildStudentContext({}, { requestAnswers });
+    // Context is an enhancement: preserve the already-read profile if the aggregate read fails.
+    console.warn("[AI Context] Snapshot unavailable; using the existing profile and request facts:", error);
+    return buildStudentContext({ profileAnswers: fallbackProfileAnswers ?? {} }, { requestAnswers });
   }
 }
 
@@ -292,7 +296,7 @@ export const appRouter = router({
       .mutation(async ({ input, ctx }) => {
         const profile = await getStudentProfile(ctx.user.id);
         const profileAnswers = { ...((profile?.answers as Record<string, string> | undefined) ?? {}), ...(input.answers ?? {}) };
-        const studentContext = await loadStudentContext(ctx.user.id, input.answers);
+        const studentContext = await loadStudentContext(ctx.user.id, input.answers, profileAnswers);
         if (!profile && Object.keys(profileAnswers).length >= 7) {
           try {
             await upsertStudentProfile({ userId: ctx.user.id, name: ctx.user.name ?? undefined, email: ctx.user.email ?? undefined, answers: profileAnswers });
@@ -437,7 +441,7 @@ export const appRouter = router({
         }
         const track = Object.values(input.answers).find((answer) => /انسانی|ریاضی|تجربی/.test(answer)) ?? "تجربی";
         const curriculum = curriculumFor(track);
-        const studentContext = await loadStudentContext(ctx.user.id);
+        const studentContext = await loadStudentContext(ctx.user.id, input.answers);
         let response;
         try {
           response = await invokeLLM({
@@ -449,9 +453,7 @@ export const appRouter = router({
             },
             {
               role: "user",
-              content: `کل دروس مجاز رشته: ${curriculum.join("، ")}\nبازهٔ برنامه: ${input.planRange === "week" ? "هفتگی" : input.planRange === "tomorrow" ? "فردا" : "امروز"}
-بازهٔ برنامه: ${input.planRange === "week" ? "هفتگی" : input.planRange === "tomorrow" ? "فردا" : "امروز"}
-تاریخ محلی دستگاه: ${cleanContext(input.deviceDate, 100)}\nمنطقه زمانی: ${cleanContext(input.timezone, 100)}\nپروفایل حساب: ${cleanContext(input.profile, 500)}\nزمینهٔ شناختی کامل در پیام سیستم درج شده است. امتحان نزدیک و هدف آزمون را در اولویت‌بندی لحاظ کن. هدف قبولی را با میزان رقابت آن مقایسه کن؛ بین هدف رتبهٔ ۱۰۰۰۰ و قبولی پزشکی تفاوت واقعی در توزیع زمان و سختی برنامه ایجاد کن. اگر خواستهٔ دانش‌آموز با ساعات مطالعه یا مهلت امتحان شدنی نیست، در summary شفاف و محترمانه مخالفت کن و راه جایگزین بده.`,
+              content: `پاسخ‌های فرم برنامه‌ریزی که در همین درخواست ثبت شده‌اند:\n${JSON.stringify(input.answers)}\n\nکل دروس مجاز رشته: ${curriculum.join("، ")}\nبازهٔ برنامه: ${input.planRange === "week" ? "هفتگی" : input.planRange === "tomorrow" ? "فردا" : "امروز"}\nتاریخ محلی دستگاه: ${cleanContext(input.deviceDate, 100)}\nمنطقه زمانی: ${cleanContext(input.timezone, 100)}\nپروفایل حساب: ${cleanContext(input.profile, 500)}\nزمینهٔ شناختی کامل در پیام سیستم درج شده است؛ پاسخ‌های فرم و زمینهٔ حساب را دو بار به‌عنوان داده‌های مستقل نشمار. امتحان نزدیک و هدف آزمون را در اولویت‌بندی لحاظ کن. هدف قبولی را با میزان رقابت آن مقایسه کن؛ بین هدف رتبهٔ ۱۰۰۰۰ و قبولی پزشکی تفاوت واقعی در توزیع زمان و سختی برنامه ایجاد کن. اگر خواستهٔ دانش‌آموز با ساعات مطالعه یا مهلت امتحان شدنی نیست، در summary شفاف و محترمانه مخالفت کن و راه جایگزین بده.`,
             },
           ],
           responseFormat: {
