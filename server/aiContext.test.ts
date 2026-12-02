@@ -30,8 +30,31 @@ describe("buildStudentContext", () => {
     expect(result.contextText).toContain("دادهٔ کافی برای تشخیص ضعف");
     expect(result.hasReliableAcademicData).toBe(false);
   });
-  it("keeps context within the token-budget character cap", () => {
-    const result = buildStudentContext({ profileAnswers: Object.fromEntries(Array.from({ length: 40 }, (_, index) => [`پاسخ ${index}`, "اطلاعات طولانی ".repeat(100)])) });
+  it("keeps a fully populated context within the token-budget character cap", () => {
+    const result = buildStudentContext({
+      profileAnswers: Object.fromEntries(Array.from({ length: 10 }, (_, index) => [`پاسخ ${index}`, "اطلاعات طولانی ".repeat(100)])),
+      activeGoals: Array.from({ length: 4 }, (_, index) => ({
+        type: `هدف ${index}`, target: "هدف تحصیلی ".repeat(80), priority: 5 - index,
+      })),
+      latestPlan: {
+        title: "برنامهٔ طولانی",
+        summary: "خلاصهٔ برنامه ".repeat(80),
+        focusTip: "نکتهٔ تمرکز ".repeat(60),
+        sessions: Array.from({ length: 8 }, (_, index) => ({
+          subject: "زیست‌شناسی", topic: "مبحث آموزشی ".repeat(30), day: "شنبه",
+          start: "08:00", end: "09:00", duration: "۶۰ دقیقه", completed: 0,
+        })),
+      },
+      mastery: Array.from({ length: 6 }, (_, index) => ({
+        subject: "زیست‌شناسی", chapter: `فصل ${index}`, topic: "موضوع آزمون ".repeat(20),
+        attempts: 3, questions: 10, correct: 4, accuracy: 40, status: "اولویت تمرین",
+      })),
+      lessonProgress: Array.from({ length: 8 }, (_, index) => ({
+        grade: "دوازدهم", track: "تجربی", subject: "زیست‌شناسی",
+        chapter: `مبحث ${index}`.repeat(20), isCompleted: 1,
+      })),
+    });
     expect(result.contextText.length).toBeLessThanOrEqual(7600);
+    expect(result.contextText).toContain("ادامهٔ زمینه برای رعایت سقف حجم حذف شد");
   });
 });
