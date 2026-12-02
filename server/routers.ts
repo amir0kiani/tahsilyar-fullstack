@@ -441,7 +441,7 @@ export const appRouter = router({
         }
         const track = Object.values(input.answers).find((answer) => /انسانی|ریاضی|تجربی/.test(answer)) ?? "تجربی";
         const curriculum = curriculumFor(track);
-        const studentContext = await loadStudentContext(ctx.user.id, input.answers);
+        const studentContext = await loadStudentContext(ctx.user.id);
         let response;
         try {
           response = await invokeLLM({
