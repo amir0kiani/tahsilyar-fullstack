@@ -13,6 +13,7 @@ const dbMocks = vi.hoisted(() => ({
   getLatestStudyPlan: vi.fn(),
   getStudyPlanById: vi.fn(),
   getAcademicMastery: vi.fn(),
+  getStudentContextSnapshot: vi.fn(),
   getExamHistory: vi.fn(),
   saveExamAttempt: vi.fn(),
 }));
@@ -101,6 +102,14 @@ describe("study AI procedures", () => {
     });
     dbMocks.getAcademicMastery.mockReset();
     dbMocks.getAcademicMastery.mockResolvedValue([]);
+    dbMocks.getStudentContextSnapshot.mockReset();
+    dbMocks.getStudentContextSnapshot.mockResolvedValue({
+      profileAnswers: { "پایه و رشته": "دوازدهم تجربی" },
+      activeGoals: [],
+      latestPlan: undefined,
+      mastery: [],
+      lessonProgress: [],
+    });
     dbMocks.getExamHistory.mockReset();
     dbMocks.getExamHistory.mockResolvedValue([]);
     dbMocks.saveExamAttempt.mockReset();
