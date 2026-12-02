@@ -194,7 +194,7 @@ describe("study AI procedures", () => {
     expect(dbMocks.createStudyPlan).toHaveBeenCalledOnce();
     expect(dbMocks.upsertStudentProfile).toHaveBeenCalledWith(expect.objectContaining({ userId: 42 }));
     expect(invokeLLMMock.mock.calls[0][0].responseFormat).toBeDefined();
-    expect(invokeLLMMock.mock.calls[0][0].messages[0].content).toContain("## اطلاعات تحصیلی ثبت‌شده");
+    expect(invokeLLMMock.mock.calls[0][0].messages[0].content).not.toContain("## اطلاعات تحصیلی ثبت‌شده");
     expect(invokeLLMMock.mock.calls[0][0].messages[1].content).toContain("پاسخ‌های فرم برنامه‌ریزی");
   });
 

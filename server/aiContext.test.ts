@@ -55,6 +55,30 @@ describe("buildStudentContext", () => {
       })),
     });
     expect(result.contextText.length).toBeLessThanOrEqual(7600);
-    expect(result.contextText).toContain("ادامهٔ زمینه برای رعایت سقف حجم حذف شد");
+    expect(result.contextText).toContain("زمینه برای کنترل هزینه کوتاه شد.");
+  });
+
+  it("omits plan-form answers already sent separately to the model", () => {
+    const result = buildStudentContext({ profileAnswers: { "پایه و رشته": "دوازدهم تجربی", "زمان مطالعه": "۴ ساعت" }, activeGoals: [{ type: "کنکور", target: "قبولی پزشکی", priority: 1 }] }, { mode: "plan_generate", requestAnswers: { "پایه و رشته": "دوازدهم تجربی", "زمان مطالعه": "۴ ساعت" } });
+    expect(result.contextText).not.toContain("دوازدهم تجربی");
+    expect(result.contextText).not.toContain("۴ ساعت");
+    expect(result.contextText).toContain("قبولی پزشکی");
+    expect(result.contextChars).toBe(result.contextText.length);
+    expect(result.contextChars).toBeLessThanOrEqual(2600);
+  });
+
+  it("omits unrelated plan and lesson-progress sections in general chat", () => {
+    const result = buildStudentContext({ profileAnswers: { "پایه": "دوازدهم" }, latestPlan: { title: "برنامهٔ طولانی", summary: "خلاصه", focusTip: "", sessions: [] }, lessonProgress: [{ grade: "دوازدهم", track: "تجربی", subject: "زیست", chapter: "فصل اول", isCompleted: 1 }] }, { mode: "chat", requestText: "سلام، حالت چطوره؟" });
+    expect(result.contextText).toContain("دوازدهم");
+    expect(result.contextText).not.toContain("برنامهٔ طولانی");
+    expect(result.contextText).not.toContain("فصل اول");
+    expect(result.contextChars).toBeLessThanOrEqual(1900);
+  });
+
+  it("retains the active schedule for plan updates", () => {
+    const result = buildStudentContext({ latestPlan: { title: "برنامهٔ فعلی", summary: "خلاصه", focusTip: "", sessions: [{ subject: "زیست", topic: "ژنتیک", day: "شنبه", start: "08:00", end: "09:00", duration: "۶۰", completed: 0 }] } }, { mode: "plan_update", requestText: "جلسه زیست را جابه‌جا کن" });
+    expect(result.contextText).toContain("برنامهٔ فعلی");
+    expect(result.contextText).toContain("ژنتیک");
+    expect(result.contextChars).toBeLessThanOrEqual(3000);
   });
 });
