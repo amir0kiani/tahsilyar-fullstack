@@ -95,7 +95,7 @@ export function buildStudentContext(snapshot: StudentContextSnapshot = {}, optio
     `تازگی پروفایل: ${dateLabel(snapshot.profileUpdatedAt)}.`,
   ].filter(Boolean);
   let contextText = parts.join("\n\n");
-  if (contextText.length > budget) contextText = contextText.slice(0, budget - 34) + "\n[زمینه برای کنترل هزینه کوتاه شد.]";
+  if (contextText.length > budget) contextText = contextText.slice(0, budget - 40) + "\n[زمینه برای کنترل هزینه کوتاه شد.]";
   return {
     contextText, builtAt: new Date().toISOString(), contextChars: contextText.length,
     hasReliableAcademicData: profileEntries.length > 0 || goals.length > 0 || planLines.length > 0 || mastery.length > 0 || progress.length > 0,
