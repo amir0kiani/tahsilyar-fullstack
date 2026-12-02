@@ -60,7 +60,7 @@ export function buildStudentContext(snapshot: StudentContextSnapshot = {}, optio
   const requestAnswers = options.requestAnswers ?? snapshot.requestAnswers ?? {};
   const requestKeys = new Set(Object.keys(requestAnswers).map((key) => key.normalize("NFKC").replace(/[\u200c\s]/g, "").toLowerCase()));
   const requestText = options.requestText ?? "";
-  const wantsSchedule = mode === "plan_update" || /(برنامه|جلسه|ساعت|زمان|جابه.?جا|اصلاح)/.test(requestText);
+  const wantsSchedule = mode === "full" || mode === "plan_update" || /(برنامه|جلسه|ساعت|زمان|جابه.?جا|اصلاح)/.test(requestText);
   const wantsGoals = mode !== "chat" || /(هدف|قبولی|کنکور|امتحان|رشته)/.test(requestText);
   const wantsMastery = mode !== "chat" || /(ضعف|قوت|تسلط|آزمون|تست|نمره|درس|مبحث|مطالعه|برنامه)/.test(requestText);
   const wantsProgress = mode !== "chat" || /(پیشرفت|تمام.?کرد|خواند|فصل|مبحث|جلسه)/.test(requestText);
