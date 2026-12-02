@@ -341,7 +341,7 @@ export const appRouter = router({
                 },
                 {
                   role: "user",
-                  content: `پروفایل واقعی دانش‌آموز:\n${cleanContext(profileContext, 2400)}\n\nدرخواست او:\n${input.message}\n\nبازهٔ نهایی برنامه: ${planRange}\n\nزمینهٔ شناختی دانش‌آموز:\n${studentContext.contextText}\n\nسابقهٔ مرتبط گفت‌وگو:\n${recentConversationContext || "سابقهٔ مرتبطی وجود ندارد."}\n\nبرنامهٔ جدید باید از نظر درس، روز، ساعت، مبحث و مدت قابل اجرا باشد. قبل از خروجی، تک‌تک تغییرات درخواستی را با برنامهٔ فعلی تطبیق بده و در sessions اعمال کن. از ساختن اطلاعات شخصی یا امتحانِ اعلام‌نشده خودداری کن.`,
+                  content: `درخواست فعلی دانش‌آموز:\n${input.message}\n\nبازهٔ نهایی برنامه: ${planRange}\n\nبرای اطلاعات پروفایل، برنامه و عملکرد از زمینهٔ شناختی پیام سیستم استفاده کن و آن را دوباره حدس نزن.\n\nسابقهٔ مرتبط گفت‌وگو:\n${recentConversationContext || "سابقهٔ مرتبطی وجود ندارد."}\n\nبرنامهٔ جدید باید از نظر درس، روز، ساعت، مبحث و مدت قابل اجرا باشد. قبل از خروجی، تک‌تک تغییرات درخواستی را با برنامهٔ فعلی تطبیق بده و در sessions اعمال کن. از ساختن اطلاعات شخصی یا امتحانِ اعلام‌نشده خودداری کن.`,
                 },
               ],
               responseFormat: { type: "json_schema", json_schema: { name: "updated_study_plan", strict: true, schema: planSchema } },
