@@ -295,8 +295,9 @@ export const appRouter = router({
       }))
       .mutation(async ({ input, ctx }) => {
         const profile = await getStudentProfile(ctx.user.id);
-        const profileAnswers = { ...((profile?.answers as Record<string, string> | undefined) ?? {}), ...(input.answers ?? {}) };
-        const studentContext = await loadStudentContext(ctx.user.id, input.answers, profileAnswers);
+        const storedProfileAnswers = (profile?.answers as Record<string, string> | undefined) ?? {};
+        const profileAnswers = { ...storedProfileAnswers, ...(input.answers ?? {}) };
+        const studentContext = await loadStudentContext(ctx.user.id, input.answers, storedProfileAnswers);
         if (!profile && Object.keys(profileAnswers).length >= 7) {
           try {
             await upsertStudentProfile({ userId: ctx.user.id, name: ctx.user.name ?? undefined, email: ctx.user.email ?? undefined, answers: profileAnswers });
@@ -401,7 +402,7 @@ export const appRouter = router({
             messages: [
               {
                 role: "system",
-                content: `تو «همراه تحصیل‌یار» هستی؛ یک مشاور آموزشی فارسی‌زبان، دقیق، مهربان و واقع‌گرا. فقط از اطلاعات ذخیره‌شدهٔ کاربر استفاده کن و هیچ نام، درس، هدف، زمان، سابقه یا عددی را حدس نزن. اگر اطلاعات برای پاسخ کافی نیست، دقیقاً بگو چه اطلاعاتی لازم است. پاسخ‌ها را فارسی و کاربردی بده. بازهٔ موردنظر کاربر: ${planRange === "week" ? "هفتگی" : planRange === "tomorrow" ? "فردا" : "امروز"}. تاریخ دستگاه: ${cleanContext(input.deviceDate, 100)}. منطقهٔ زمانی دستگاه: ${cleanContext(input.timezone, 100)}. زمینهٔ شناختی ساختاریافتهٔ دانش‌آموز: ${studentContext.contextText}.`,
+                content: `تو «همراه تحصیل‌یار» هستی؛ یک مشاور آموزشی فارسی‌زبان، دقیق، مهربان و واقع‌گرا. از اطلاعات ذخیره‌شده و اطلاعاتی که در همین درخواست به‌صراحت ارائه شده‌اند استفاده کن، اما منبع و میزان قطعیت هرکدام را حفظ کن؛ هیچ نام، درس، هدف، زمان، سابقه یا عددی را حدس نزن. اگر اطلاعات برای پاسخ کافی نیست، دقیقاً بگو چه اطلاعاتی لازم است. پاسخ‌ها را فارسی و کاربردی بده. بازهٔ موردنظر کاربر: ${planRange === "week" ? "هفتگی" : planRange === "tomorrow" ? "فردا" : "امروز"}. تاریخ دستگاه: ${cleanContext(input.deviceDate, 100)}. منطقهٔ زمانی دستگاه: ${cleanContext(input.timezone, 100)}. زمینهٔ شناختی ساختاریافتهٔ دانش‌آموز: ${studentContext.contextText}.`,
               },
               ...history,
               { role: "user", content: input.message },
