@@ -192,15 +192,23 @@ async function loadStudentContext(
   userId: number,
   requestAnswers?: Record<string, string>,
   fallbackProfileAnswers?: Record<string, string>,
+  mode: "chat" | "plan_update" | "plan_generate" = "chat",
+  requestText?: string,
 ) {
   try {
     const snapshot = await getStudentContextSnapshot(userId);
-    return buildStudentContext(snapshot, { requestAnswers });
+    return buildStudentContext(snapshot, { requestAnswers, requestText, mode });
   } catch (error) {
     // Context is an enhancement: preserve the already-read profile if the aggregate read fails.
     console.warn("[AI Context] Snapshot unavailable; using the existing profile and request facts:", error);
-    return buildStudentContext({ profileAnswers: fallbackProfileAnswers ?? {} }, { requestAnswers });
+    return buildStudentContext({ profileAnswers: fallbackProfileAnswers ?? {} }, { requestAnswers, requestText, mode });
   }
+}
+
+
+function logAIUsage(task: string, response: Awaited<ReturnType<typeof invokeLLM>>, contextChars: number) {
+  // Log aggregate provider usage only; never log prompts or student data.
+  console.info("[AI Usage]", JSON.stringify({ task, model: response.model, promptTokens: response.usage?.prompt_tokens ?? null, completionTokens: response.usage?.completion_tokens ?? null, totalTokens: response.usage?.total_tokens ?? null, contextChars }));
 }
 
 export const appRouter = router({
@@ -297,7 +305,6 @@ export const appRouter = router({
         const profile = await getStudentProfile(ctx.user.id);
         const storedProfileAnswers = (profile?.answers as Record<string, string> | undefined) ?? {};
         const profileAnswers = { ...storedProfileAnswers, ...(input.answers ?? {}) };
-        const studentContext = await loadStudentContext(ctx.user.id, input.answers, storedProfileAnswers);
         if (!profile && Object.keys(profileAnswers).length >= 7) {
           try {
             await upsertStudentProfile({ userId: ctx.user.id, name: ctx.user.name ?? undefined, email: ctx.user.email ?? undefined, answers: profileAnswers });
@@ -307,7 +314,7 @@ export const appRouter = router({
         }
 
         const conversation = await getOrCreateConversation(ctx.user.id);
-        const storedHistory = conversation ? await getRecentConversationMessages(ctx.user.id, conversation.id) : [];
+        const storedHistory = conversation ? await getRecentConversationMessages(ctx.user.id, conversation.id, 8) : [];
         const history = storedHistory.map((message) => ({ role: message.role, content: message.content }));
         const profileContext = Object.entries(profileAnswers).map(([key, value]) => `${key}: ${value}`).join("؛ ");
         const planRange = detectPlanRange(input.message) ?? input.planRange;
@@ -316,6 +323,7 @@ export const appRouter = router({
         let updatedPlan: Awaited<ReturnType<typeof getLatestStudyPlan>> = undefined;
 
         const requestsPlanUpdate = isPlanUpdateRequest(input.message, history);
+        const studentContext = await loadStudentContext(ctx.user.id, input.answers, storedProfileAnswers, requestsPlanUpdate ? "plan_update" : "chat", input.message);
         const needsAI = !(requestsPlanUpdate && Object.keys(profileAnswers).length < 7);
         const quotaFeature = requestsPlanUpdate ? "plan_update" : "chat_message";
         let quotaWasPaid = false;
@@ -332,10 +340,10 @@ export const appRouter = router({
           try {
             const curriculum = curriculumFor(profileContext);
             const currentPlan = await getLatestStudyPlan(ctx.user.id);
-            const recentConversationContext = history.slice(-6)
-              .map((message) => `${message.role === "assistant" ? "همراه تحصیل‌یار" : "دانش‌آموز"}: ${cleanContext(message.content, 650)}`)
+            const recentConversationContext = history.slice(-4)
+              .map((message) => `${message.role === "assistant" ? "همراه تحصیل‌یار" : "دانش‌آموز"}: ${cleanContext(message.content, 350)}`)
               .join("\\n")
-              .slice(-3500);
+              .slice(-1500);
             const curriculumText = curriculum.join("، ");
             const planResponse = await invokeLLM({
               model: "gemini-3-flash-preview",
@@ -352,6 +360,7 @@ export const appRouter = router({
               responseFormat: { type: "json_schema", json_schema: { name: "updated_study_plan", strict: true, schema: planSchema } },
               maxTokens: 5000,
             });
+            logAIUsage("plan_update", planResponse, studentContext.contextChars);
             const raw = extractText(planResponse.choices[0]?.message.content);
             const normalizedRaw = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
             const parsed = JSON.parse(normalizedRaw);
@@ -413,6 +422,7 @@ export const appRouter = router({
             await refundQuotaForUser(ctx.user.id, "chat_message", quotaWasPaid);
             throw error;
           }
+          logAIUsage("chat", response, studentContext.contextChars);
           const text = extractText(response.choices[0]?.message.content).trim();
           assistantText = text || "برای پاسخ دقیق، اطلاعات بیشتری از خودت ثبت کن.";
           responseModel = response.model;
@@ -442,7 +452,7 @@ export const appRouter = router({
         }
         const track = Object.values(input.answers).find((answer) => /انسانی|ریاضی|تجربی/.test(answer)) ?? "تجربی";
         const curriculum = curriculumFor(track);
-        const studentContext = await loadStudentContext(ctx.user.id);
+        const studentContext = await loadStudentContext(ctx.user.id, input.answers, undefined, "plan_generate");
         let response;
         try {
           response = await invokeLLM({
@@ -467,6 +477,7 @@ export const appRouter = router({
           await refundQuotaForUser(ctx.user.id, "plan_generate", quota.paid);
           throw error;
         }
+        logAIUsage("plan_generate", response, studentContext.contextChars);
         const raw = extractText(response.choices[0]?.message.content);
         const normalizedRaw = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
         let plan: { title: string; summary: string; sessions: Array<{ subject: string; topic: string; day: string; start: string; end: string; duration: string; reason: string }>; focusTip: string };
