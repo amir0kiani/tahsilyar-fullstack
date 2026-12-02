@@ -58,13 +58,13 @@ export function buildStudentContext(snapshot: StudentContextSnapshot = {}, optio
   const budget = CONTEXT_BUDGETS[mode];
   const profile = snapshot.profileAnswers ?? {};
   const requestAnswers = options.requestAnswers ?? snapshot.requestAnswers ?? {};
-  const requestKeys = new Set(Object.keys(requestAnswers).map((key) => key.normalize("NFKC").replace(/[\\u200c\\s]/g, "").toLowerCase()));
+  const requestKeys = new Set(Object.keys(requestAnswers).map((key) => key.normalize("NFKC").replace(/[\u200c\s]/g, "").toLowerCase()));
   const requestText = options.requestText ?? "";
   const wantsSchedule = mode === "plan_update" || /(برنامه|جلسه|ساعت|زمان|جابه.?جا|اصلاح)/.test(requestText);
   const wantsGoals = mode !== "chat" || /(هدف|قبولی|کنکور|امتحان|رشته)/.test(requestText);
   const wantsMastery = mode !== "chat" || /(ضعف|قوت|تسلط|آزمون|تست|نمره|درس|مبحث|مطالعه|برنامه)/.test(requestText);
   const wantsProgress = mode !== "chat" || /(پیشرفت|تمام.?کرد|خواند|فصل|مبحث|جلسه)/.test(requestText);
-  const profileEntries = Object.entries(profile).filter(([key, value]) => !isIdentityField(key) && !requestKeys.has(key.normalize("NFKC").replace(/[\\u200c\\s]/g, "").toLowerCase()) && safeText(value, 500))
+  const profileEntries = Object.entries(profile).filter(([key, value]) => !isIdentityField(key) && !requestKeys.has(key.normalize("NFKC").replace(/[\u200c\s]/g, "").toLowerCase()) && safeText(value, 500))
     .slice(0, MAX_PROFILE_FIELDS).map(([key, value]) => `${safeText(key, 80)}: ${safeText(value, 220)}`);
   const requestEntries = (mode === "plan_generate" ? [] : Object.entries(requestAnswers)).filter(([key, value]) => !isIdentityField(key) && safeText(value, 500))
     .slice(0, MAX_PROFILE_FIELDS).map(([key, value]) => `${safeText(key, 80)}: ${safeText(value, 220)}`);
@@ -90,7 +90,7 @@ export function buildStudentContext(snapshot: StudentContextSnapshot = {}, optio
     section("اطلاعات تحصیلی ثبت‌شده", profileEntries),
     section("هدف‌های فعال ثبت‌شده", goals),
     section("برنامهٔ فعلی و اجرای جلسه‌ها", planLines),
-    section("عملکرد آزمونی مشتق‌شده از آزمون‌های ثبت‌شده", mastery.length ? mastery : ["دادهٔ کافی برای تشخیص ضعف یا قوت پایدار وجود ندارد؛ برای هر موضوع کمتر از ۳ پاسخ ثبت‌شده، نتیجه‌گیری نکن."]),
+    section("عملکرد آزمونی مشتق‌شده از آزمون‌های ثبت‌شده", wantsMastery ? (mastery.length ? mastery : ["دادهٔ کافی برای تشخیص ضعف یا قوت پایدار وجود ندارد؛ برای هر موضوع کمتر از ۳ پاسخ ثبت‌شده، نتیجه‌گیری نکن."]) : []),
     section("پیشرفت ثبت‌شدهٔ مباحث", progress),
     `تازگی پروفایل: ${dateLabel(snapshot.profileUpdatedAt)}.`,
   ].filter(Boolean);
