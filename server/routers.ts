@@ -6,7 +6,8 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { TRPCError } from "@trpc/server";
-import { addConversationMessage, createStudyPlan, getLatestStudyPlan, getStudyPlanById, getOrCreateConversation, getRecentConversationMessages, getStudentProfile, setStudySessionCompleted, upsertStudentProfile, clearConversation, saveExamAttempt, getExamHistory, getAcademicMastery, getAssessmentCatalog, getAssessmentQuestions, getStudentLessonProgress, setStudentLessonProgress, getAdminOverview, getAdminUsers } from "./db";
+import { addConversationMessage, createStudyPlan, getLatestStudyPlan, getStudyPlanById, getOrCreateConversation, getRecentConversationMessages, getStudentProfile, getStudentContextSnapshot, setStudySessionCompleted, upsertStudentProfile, clearConversation, saveExamAttempt, getExamHistory, getAcademicMastery, getAssessmentCatalog, getAssessmentQuestions, getStudentLessonProgress, setStudentLessonProgress, getAdminOverview, getAdminUsers } from "./db";
+import { buildStudentContext } from "./aiContext";
 import { claimFreeDailyCredits, consumeQuotaForUser, getFreeDailyCreditStatus, refundQuotaForUser } from "./monetization";
 import { createZarinpalCheckout } from "./zarinpal";
 
@@ -187,6 +188,17 @@ const formatPlanForChat = (plan: { title: string; summary: string; focusTip: str
   return [plan.title, plan.summary, schedule ? `جزئیات برنامه:\n\n${schedule}` : "", plan.focusTip ? `نکتهٔ مهم: ${plan.focusTip}` : ""].filter(Boolean).join("\n\n");
 };
 
+async function loadStudentContext(userId: number, requestAnswers?: Record<string, string>) {
+  try {
+    const snapshot = await getStudentContextSnapshot(userId);
+    return buildStudentContext(snapshot, { requestAnswers });
+  } catch (error) {
+    // Context is an enhancement: existing AI routes must remain available if a context read fails.
+    console.warn("[AI Context] Snapshot unavailable; using request-only context:", error);
+    return buildStudentContext({}, { requestAnswers });
+  }
+}
+
 export const appRouter = router({
   admin: router({
     overview: adminProcedure.query(async () => getAdminOverview()),
@@ -280,6 +292,7 @@ export const appRouter = router({
       .mutation(async ({ input, ctx }) => {
         const profile = await getStudentProfile(ctx.user.id);
         const profileAnswers = { ...((profile?.answers as Record<string, string> | undefined) ?? {}), ...(input.answers ?? {}) };
+        const studentContext = await loadStudentContext(ctx.user.id, input.answers);
         if (!profile && Object.keys(profileAnswers).length >= 7) {
           try {
             await upsertStudentProfile({ userId: ctx.user.id, name: ctx.user.name ?? undefined, email: ctx.user.email ?? undefined, answers: profileAnswers });
@@ -313,33 +326,22 @@ export const appRouter = router({
         } else if (requestsPlanUpdate) {
           try {
             const curriculum = curriculumFor(profileContext);
-            const mastery = await getAcademicMastery(ctx.user.id);
-            const lowMastery = mastery.filter((item) => item.questions >= 3 && item.accuracy < 80).slice(0, 8);
-            const assessmentContext = lowMastery.length
-              ? lowMastery.map((item) => `${item.subject} / ${item.chapter} / ${item.topic}: ${item.accuracy}% accuracy across ${item.questions} questions (${item.status})`).join("\\n")
-              : "دادهٔ آزمون کافی برای تعیین ضعف پایدار وجود ندارد؛ ضعف یا قوت مشخصی را حدس نزن.";
             const currentPlan = await getLatestStudyPlan(ctx.user.id);
             const recentConversationContext = history.slice(-6)
               .map((message) => `${message.role === "assistant" ? "همراه تحصیل‌یار" : "دانش‌آموز"}: ${cleanContext(message.content, 650)}`)
               .join("\\n")
               .slice(-3500);
-            const currentPlanContext = currentPlan ? JSON.stringify({
-              title: currentPlan.title,
-              summary: currentPlan.summary,
-              focusTip: currentPlan.focusTip,
-              sessions: currentPlan.sessions.map(({ subject, topic, day, start, end, duration, reason, completed }) => ({ subject, topic, day, start, end, duration, reason, completed })),
-            }).slice(0, 12000) : "برنامهٔ قبلی ثبت‌شده‌ای وجود ندارد.";
             const curriculumText = curriculum.join("، ");
             const planResponse = await invokeLLM({
               model: "gemini-3-flash-preview",
               messages: [
                 {
                   role: "system",
-                  content: `تو برنامه‌ریز تحصیلی تحصیل‌یار هستی. برنامه را دقیقاً از اطلاعات واقعی دانش‌آموز بساز یا برنامهٔ فعلی را طبق درخواست او اصلاح کن. درخواست جدید دانش‌آموز دستور اصلی است و باید تغییر خواسته‌شده حتماً در آرایهٔ sessions اعمال شود؛ صرفاً نوشتن اینکه «تغییر انجام شد» در summary کافی نیست. اگر دانش‌آموز انتقال یک درس یا جلسه را خواسته، جلسه را از روز/ساعت قبلی حذف و در روز/ساعت مقصد ثبت کن. اگر ساعت، مدت یا تعداد جلسات را تغییر خواسته، مقدار ساختاری همان جلسه را تغییر بده. برای اصلاح، ساختار و جلسه‌های نامرتبط را حفظ کن و فقط تغییر لازم را انجام بده. همهٔ دروس مجاز رشته را در نظر بگیر، اما اولویت‌های دانش‌آموز و ضعف‌های معتبر آزمونی را لحاظ کن. خروجی فقط JSON مطابق schema باشد. بازهٔ مورد درخواست: ${planRange === "week" ? "هفت روز کامل" : planRange === "tomorrow" ? "فردا" : "امروز"}. در بازهٔ هفتگی، برای هر هفت روز دقیقاً از نام‌های شنبه، یکشنبه، دوشنبه، سه‌شنبه، چهارشنبه، پنجشنبه، جمعه استفاده کن و برای هیچ روزی جلسه را خالی نگذار. برنامه باید واقع‌بینانه باشد و مجموع زمان مطالعه از ظرفیت اعلام‌شده فراتر نرود. برای هدف غیرواقع‌بینانه محترمانه محدودیت را در summary توضیح بده. از دادهٔ آزمون با کمتر از سه سؤال برای نتیجه‌گیری دربارهٔ ضعف استفاده نکن. تاریخ محلی دستگاه: ${cleanContext(input.deviceDate, 100)}. منطقهٔ زمانی: ${cleanContext(input.timezone, 100)}. دروس مجاز: ${curriculumText}. نتایج معتبر آزمون: ${assessmentContext}.`,
+                  content: `تو برنامه‌ریز تحصیلی تحصیل‌یار هستی. برنامه را دقیقاً از اطلاعات واقعی دانش‌آموز بساز یا برنامهٔ فعلی را طبق درخواست او اصلاح کن. درخواست جدید دانش‌آموز دستور اصلی است و باید تغییر خواسته‌شده حتماً در آرایهٔ sessions اعمال شود؛ صرفاً نوشتن اینکه «تغییر انجام شد» در summary کافی نیست. اگر دانش‌آموز انتقال یک درس یا جلسه را خواسته، جلسه را از روز/ساعت قبلی حذف و در روز/ساعت مقصد ثبت کن. اگر ساعت، مدت یا تعداد جلسات را تغییر خواسته، مقدار ساختاری همان جلسه را تغییر بده. برای اصلاح، ساختار و جلسه‌های نامرتبط را حفظ کن و فقط تغییر لازم را انجام بده. همهٔ دروس مجاز رشته را در نظر بگیر، اما اولویت‌های دانش‌آموز و ضعف‌های معتبر آزمونی را لحاظ کن. خروجی فقط JSON مطابق schema باشد. بازهٔ مورد درخواست: ${planRange === "week" ? "هفت روز کامل" : planRange === "tomorrow" ? "فردا" : "امروز"}. در بازهٔ هفتگی، برای هر هفت روز دقیقاً از نام‌های شنبه، یکشنبه، دوشنبه، سه‌شنبه، چهارشنبه، پنجشنبه، جمعه استفاده کن و برای هیچ روزی جلسه را خالی نگذار. برنامه باید واقع‌بینانه باشد و مجموع زمان مطالعه از ظرفیت اعلام‌شده فراتر نرود. برای هدف غیرواقع‌بینانه محترمانه محدودیت را در summary توضیح بده. از دادهٔ آزمون با کمتر از سه سؤال برای نتیجه‌گیری دربارهٔ ضعف استفاده نکن. تاریخ محلی دستگاه: ${cleanContext(input.deviceDate, 100)}. منطقهٔ زمانی: ${cleanContext(input.timezone, 100)}. دروس مجاز: ${curriculumText}. زمینهٔ شناختی ساختاریافتهٔ دانش‌آموز:\n${studentContext.contextText}.`,
                 },
                 {
                   role: "user",
-                  content: `پروفایل واقعی دانش‌آموز:\n${cleanContext(profileContext, 2400)}\n\nدرخواست او:\n${input.message}\n\nبازهٔ نهایی برنامه: ${planRange}\n\nبرنامهٔ فعلی برای حفظ و اصلاح:\n${currentPlanContext}\n\nسابقهٔ مرتبط گفت‌وگو:\n${recentConversationContext || "سابقهٔ مرتبطی وجود ندارد."}\n\nبرنامهٔ جدید باید از نظر درس، روز، ساعت، مبحث و مدت قابل اجرا باشد. قبل از خروجی، تک‌تک تغییرات درخواستی را با برنامهٔ فعلی تطبیق بده و در sessions اعمال کن. از ساختن اطلاعات شخصی یا امتحانِ اعلام‌نشده خودداری کن.`,
+                  content: `پروفایل واقعی دانش‌آموز:\n${cleanContext(profileContext, 2400)}\n\nدرخواست او:\n${input.message}\n\nبازهٔ نهایی برنامه: ${planRange}\n\nزمینهٔ شناختی دانش‌آموز:\n${studentContext.contextText}\n\nسابقهٔ مرتبط گفت‌وگو:\n${recentConversationContext || "سابقهٔ مرتبطی وجود ندارد."}\n\nبرنامهٔ جدید باید از نظر درس، روز، ساعت، مبحث و مدت قابل اجرا باشد. قبل از خروجی، تک‌تک تغییرات درخواستی را با برنامهٔ فعلی تطبیق بده و در sessions اعمال کن. از ساختن اطلاعات شخصی یا امتحانِ اعلام‌نشده خودداری کن.`,
                 },
               ],
               responseFormat: { type: "json_schema", json_schema: { name: "updated_study_plan", strict: true, schema: planSchema } },
@@ -395,7 +397,7 @@ export const appRouter = router({
             messages: [
               {
                 role: "system",
-                content: `تو «همراه تحصیل‌یار» هستی؛ یک مشاور آموزشی فارسی‌زبان، دقیق، مهربان و واقع‌گرا. فقط از اطلاعات ذخیره‌شدهٔ کاربر استفاده کن و هیچ نام، درس، هدف، زمان، سابقه یا عددی را حدس نزن. اگر اطلاعات برای پاسخ کافی نیست، دقیقاً بگو چه اطلاعاتی لازم است. پاسخ‌ها را فارسی و کاربردی بده. بازهٔ موردنظر کاربر: ${planRange === "week" ? "هفتگی" : planRange === "tomorrow" ? "فردا" : "امروز"}. تاریخ دستگاه: ${cleanContext(input.deviceDate, 100)}. منطقهٔ زمانی دستگاه: ${cleanContext(input.timezone, 100)}. پروفایل ذخیره‌شدهٔ کاربر: ${cleanContext(profileContext, 1200)}.`,
+                content: `تو «همراه تحصیل‌یار» هستی؛ یک مشاور آموزشی فارسی‌زبان، دقیق، مهربان و واقع‌گرا. فقط از اطلاعات ذخیره‌شدهٔ کاربر استفاده کن و هیچ نام، درس، هدف، زمان، سابقه یا عددی را حدس نزن. اگر اطلاعات برای پاسخ کافی نیست، دقیقاً بگو چه اطلاعاتی لازم است. پاسخ‌ها را فارسی و کاربردی بده. بازهٔ موردنظر کاربر: ${planRange === "week" ? "هفتگی" : planRange === "tomorrow" ? "فردا" : "امروز"}. تاریخ دستگاه: ${cleanContext(input.deviceDate, 100)}. منطقهٔ زمانی دستگاه: ${cleanContext(input.timezone, 100)}. زمینهٔ شناختی ساختاریافتهٔ دانش‌آموز: ${studentContext.contextText}.`,
               },
               ...history,
               { role: "user", content: input.message },
@@ -436,13 +438,7 @@ export const appRouter = router({
         const answers = Object.entries(input.answers).map(([step, answer]) => `${step}: ${answer}`).join("\n");
         const track = Object.values(input.answers).find((answer) => /انسانی|ریاضی|تجربی/.test(answer)) ?? "تجربی";
         const curriculum = curriculumFor(track);
-        let mastery: Awaited<ReturnType<typeof getAcademicMastery>>;
-        try { mastery = await getAcademicMastery(ctx.user.id); }
-        catch (error) { await refundQuotaForUser(ctx.user.id, "plan_generate", quota.paid); throw error; }
-        const lowMastery = mastery.filter((item) => item.questions >= 3 && item.accuracy < 80).slice(0, 8);
-        const assessmentContext = lowMastery.length
-          ? lowMastery.map((item) => `${item.subject} / ${item.chapter} / ${item.topic}: ${item.accuracy}% accuracy across ${item.questions} questions (${item.status})`).join("\\n")
-          : "دادهٔ آزمون کافی برای تعیین ضعف پایدار وجود ندارد؛ ضعف یا قوت مشخصی را حدس نزن.";
+        const studentContext = await loadStudentContext(ctx.user.id);
         let response;
         try {
           response = await invokeLLM({
@@ -450,13 +446,13 @@ export const appRouter = router({
           messages: [
             {
               role: "system",
-              content: `تو مشاور و برنامه‌ریز تحصیلی تحصیل‌یار هستی، نه یک تأییدکنندهٔ صرف. فقط از پاسخ‌های واقعی دانش‌آموز استفاده کن و هیچ داده‌ای را حدس نزن. خروجی باید فقط JSON مطابق schema باشد. برای هر جلسه روز هفته را در فیلد day تعیین کن. اگر پاسخ‌ها کافی نیستند sessions را خالی برگردان و در summary سؤال لازم را توضیح بده. برنامه باید کل ساعات مطالعهٔ روز را پوشش دهد و بازهٔ تمرکز ترجیحی را فقط برای درس‌های مهم‌تر استفاده کند. هدف کلی را جدی بگیر: برنامهٔ دانش‌آموزی که رتبهٔ ۱۰۰۰۰ می‌خواهد باید با برنامهٔ دانش‌آموزی که هدفش قبولی پزشکی است متفاوت باشد؛ برای هدف‌های رقابتی‌تر سهم درس‌های کلیدی، تست زمان‌دار و مرور را متناسب افزایش بده. اگر هدف، زمان مطالعه یا درس‌های انتخابی با هم ناسازگارند، در summary و focusTip محترمانه مخالفت کن، محدودیت را توضیح بده و اولویت واقع‌بینانه پیشنهاد کن؛ صرفاً خواستهٔ غیرواقعی را تأیید نکن. نتایج آزمون‌های واقعی قبلی دانش‌آموز (فقط موضوعاتی با حداقل ۳ سؤال): ${assessmentContext}. اگر داده‌ای کافی نیست، ضعف را حدس نزن. در صورت وجود ضعف معتبر، برای آن تمرین هدفمند و مرور فاصله‌دار در برنامه بگذار و موضوعات با تسلط بالا را با مرور کوتاه حفظ کن. فهرست معتبر کل دروس رشتهٔ انتخاب‌شده: ${curriculum.join("، ")}. فقط از این فهرست برای subject استفاده کن و دروس اولویت‌دار را با سهم بیشتر، نه به‌عنوان فهرست محدودکننده، به کار ببر. در بازهٔ امروز یا فردا فقط جلسه‌های همان روز را بساز؛ در بازهٔ هفتگی دقیقاً برای هر هفت روز حداقل یک جلسه بساز و روزها را با نام‌های دقیق شنبه، یکشنبه، دوشنبه، سه‌شنبه، چهارشنبه، پنجشنبه، جمعه ثبت کن. summary حداکثر ۲۵۰ کلمه باشد و خروجی را کامل و معتبر JSON نگه دار.`,
+              content: `تو مشاور و برنامه‌ریز تحصیلی تحصیل‌یار هستی، نه یک تأییدکنندهٔ صرف. فقط از پاسخ‌های واقعی دانش‌آموز استفاده کن و هیچ داده‌ای را حدس نزن. خروجی باید فقط JSON مطابق schema باشد. برای هر جلسه روز هفته را در فیلد day تعیین کن. اگر پاسخ‌ها کافی نیستند sessions را خالی برگردان و در summary سؤال لازم را توضیح بده. برنامه باید کل ساعات مطالعهٔ روز را پوشش دهد و بازهٔ تمرکز ترجیحی را فقط برای درس‌های مهم‌تر استفاده کند. هدف کلی را جدی بگیر: برنامهٔ دانش‌آموزی که رتبهٔ ۱۰۰۰۰ می‌خواهد باید با برنامهٔ دانش‌آموزی که هدفش قبولی پزشکی است متفاوت باشد؛ برای هدف‌های رقابتی‌تر سهم درس‌های کلیدی، تست زمان‌دار و مرور را متناسب افزایش بده. اگر هدف، زمان مطالعه یا درس‌های انتخابی با هم ناسازگارند، در summary و focusTip محترمانه مخالفت کن، محدودیت را توضیح بده و اولویت واقع‌بینانه پیشنهاد کن؛ صرفاً خواستهٔ غیرواقعی را تأیید نکن. زمینهٔ شناختی ساختاریافتهٔ دانش‌آموز (داده‌های آزمون فقط در صورت کفایت نمونه معتبرند):\n${studentContext.contextText}. اگر داده‌ای کافی نیست، ضعف را حدس نزن. در صورت وجود ضعف معتبر، برای آن تمرین هدفمند و مرور فاصله‌دار در برنامه بگذار و موضوعات با تسلط بالا را با مرور کوتاه حفظ کن. فهرست معتبر کل دروس رشتهٔ انتخاب‌شده: ${curriculum.join("، ")}. فقط از این فهرست برای subject استفاده کن و دروس اولویت‌دار را با سهم بیشتر، نه به‌عنوان فهرست محدودکننده، به کار ببر. در بازهٔ امروز یا فردا فقط جلسه‌های همان روز را بساز؛ در بازهٔ هفتگی دقیقاً برای هر هفت روز حداقل یک جلسه بساز و روزها را با نام‌های دقیق شنبه، یکشنبه، دوشنبه، سه‌شنبه، چهارشنبه، پنجشنبه، جمعه ثبت کن. summary حداکثر ۲۵۰ کلمه باشد و خروجی را کامل و معتبر JSON نگه دار.`,
             },
             {
               role: "user",
-              content: `پاسخ‌های واقعی دانش‌آموز:\n${answers}\nکل دروس مجاز رشته: ${curriculum.join("، ")}\nبازهٔ برنامه: ${input.planRange === "week" ? "هفتگی" : input.planRange === "tomorrow" ? "فردا" : "امروز"}
+              content: `کل دروس مجاز رشته: ${curriculum.join("، ")}\nبازهٔ برنامه: ${input.planRange === "week" ? "هفتگی" : input.planRange === "tomorrow" ? "فردا" : "امروز"}
 بازهٔ برنامه: ${input.planRange === "week" ? "هفتگی" : input.planRange === "tomorrow" ? "فردا" : "امروز"}
-تاریخ محلی دستگاه: ${cleanContext(input.deviceDate, 100)}\nمنطقه زمانی: ${cleanContext(input.timezone, 100)}\nپروفایل حساب: ${cleanContext(input.profile, 500)}\nنتایج آزمون‌های قبلی (موضوعات با حداقل ۳ سؤال):\n${assessmentContext}\nامتحان نزدیک و هدف آزمون را در اولویت‌بندی لحاظ کن. هدف قبولی را با میزان رقابت آن مقایسه کن؛ بین هدف رتبهٔ ۱۰۰۰۰ و قبولی پزشکی تفاوت واقعی در توزیع زمان و سختی برنامه ایجاد کن. اگر خواستهٔ دانش‌آموز با ساعات مطالعه یا مهلت امتحان شدنی نیست، در summary شفاف و محترمانه مخالفت کن و راه جایگزین بده.`,
+تاریخ محلی دستگاه: ${cleanContext(input.deviceDate, 100)}\nمنطقه زمانی: ${cleanContext(input.timezone, 100)}\nپروفایل حساب: ${cleanContext(input.profile, 500)}\nزمینهٔ شناختی کامل در پیام سیستم درج شده است. امتحان نزدیک و هدف آزمون را در اولویت‌بندی لحاظ کن. هدف قبولی را با میزان رقابت آن مقایسه کن؛ بین هدف رتبهٔ ۱۰۰۰۰ و قبولی پزشکی تفاوت واقعی در توزیع زمان و سختی برنامه ایجاد کن. اگر خواستهٔ دانش‌آموز با ساعات مطالعه یا مهلت امتحان شدنی نیست، در summary شفاف و محترمانه مخالفت کن و راه جایگزین بده.`,
             },
           ],
           responseFormat: {
