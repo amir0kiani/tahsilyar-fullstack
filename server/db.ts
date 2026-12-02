@@ -205,6 +205,47 @@ export async function getAcademicMastery(userId: number) {
   })).sort((a, b) => a.accuracy - b.accuracy);
 }
 
+/** Read-only, authenticated-user-scoped snapshot for AI context construction. */
+export async function getStudentContextSnapshot(userId: number) {
+  const db = await getDb();
+  if (!db) return { profileAnswers: {}, activeGoals: [], latestPlan: undefined, mastery: [], lessonProgress: [] };
+  const [profile, latestPlan, mastery, goals, lessonProgress] = await Promise.all([
+    getStudentProfile(userId),
+    getLatestStudyPlan(userId),
+    getAcademicMastery(userId),
+    db.select({
+      type: academicGoals.type,
+      target: academicGoals.target,
+      deadline: academicGoals.deadline,
+      priority: academicGoals.priority,
+      updatedAt: academicGoals.updatedAt,
+    }).from(academicGoals)
+      .where(and(eq(academicGoals.userId, userId), eq(academicGoals.status, "active")))
+      .orderBy(desc(academicGoals.priority), asc(academicGoals.deadline))
+      .limit(8),
+    db.select({
+      grade: studentLessonProgress.grade,
+      track: studentLessonProgress.track,
+      subject: studentLessonProgress.subject,
+      chapter: studentLessonProgress.chapter,
+      isCompleted: studentLessonProgress.isCompleted,
+      completedAt: studentLessonProgress.completedAt,
+      updatedAt: studentLessonProgress.updatedAt,
+    }).from(studentLessonProgress)
+      .where(eq(studentLessonProgress.userId, userId))
+      .orderBy(desc(studentLessonProgress.updatedAt))
+      .limit(30),
+  ]);
+  return {
+    profileAnswers: (profile?.answers ?? {}) as Record<string, unknown>,
+    profileUpdatedAt: profile?.updatedAt,
+    activeGoals: goals,
+    latestPlan,
+    mastery,
+    lessonProgress,
+  };
+}
+
 
 type AssessmentFilters = {
   subject?: string; chapter?: string; grade?: string; track?: string;
