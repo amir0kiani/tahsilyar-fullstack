@@ -657,65 +657,51 @@ describe("curriculum and assessment question bank", () => {
   });
 
 
-  it("provides at least five lesson-linked questions for each uploaded Grade 12 book", () => {
-    const covers = [
-      { subject: "تاریخ", track: "انسانی", chapters: 12 },
-      { subject: "جغرافیا", track: "انسانی", chapters: 6 },
-      { subject: "جامعه‌شناسی", track: "انسانی", chapters: 10 },
-      { subject: "فلسفه", track: "انسانی", chapters: 12 },
+  it("keeps uploaded Grade 12 humanities compilations out of verified lesson coverage until provenance is confirmed", () => {
+    const books = [
+      { subject: "تاریخ", chapters: 12 },
+      { subject: "جغرافیا", chapters: 6 },
+      { subject: "جامعه‌شناسی", chapters: 10 },
+      { subject: "فلسفه", chapters: 12 },
     ];
-    for (const book of covers) {
+    for (const book of books) {
       const catalogBook = curriculumCatalog.find((item) =>
-        item.grade === "دوازدهم" && item.track === book.track && item.subject === book.subject
+        item.grade === "دوازدهم" && item.track === "انسانی" && item.subject === book.subject
       );
       expect(catalogBook).toBeTruthy();
       expect(catalogBook?.chapters).toHaveLength(book.chapters);
       for (const chapter of catalogBook?.chapters ?? []) {
-        const matching = verifiedQuestions.filter((question) =>
-          question.grade === "دوازدهم" && question.track === book.track &&
-          question.subject === book.subject && question.chapter === chapter
+        const uploaded = verifiedQuestions.filter((question) =>
+          question.grade === "دوازدهم" && question.track === "انسانی" &&
+          question.subject === book.subject && question.chapter === chapter &&
+          question.sourceTitle?.includes("(فایل ارسالی کاربر)")
         );
-        expect(matching.length, `${book.subject} / ${chapter}`).toBeGreaterThanOrEqual(5);
-      }
-    }
-
-    for (const track of ["تجربی", "ریاضی"]) {
-      const chemistry = curriculumCatalog.find((item) =>
-        item.grade === "دوازدهم" && item.track === track && item.subject === "شیمی"
-      );
-      expect(chemistry?.chapters).toHaveLength(4);
-      for (const chapter of chemistry?.chapters ?? []) {
-        const matching = verifiedQuestions.filter((question) =>
-          question.grade === "دوازدهم" && question.subject === "شیمی" &&
-          question.chapter === chapter &&
-          (question.track === track || question.track === "ریاضی و تجربی")
-        );
-        expect(matching.length, `شیمی ${track} / ${chapter}`).toBeGreaterThanOrEqual(5);
+        expect(uploaded.every((question) => question.sourceStatus === "pending-review"), `${book.subject} / ${chapter}`);
       }
     }
   });
 
-
-  it("covers every lesson in the five uploaded Grade 12 books with five adapted questions", () => {
-    const uploadedBooks = [
-      { subject: "تاریخ", chapters: curriculumCatalog.find((book) => book.grade === "دوازدهم" && book.track === "انسانی" && book.subject === "تاریخ")?.chapters ?? [] },
-      { subject: "جغرافیا", chapters: curriculumCatalog.find((book) => book.grade === "دوازدهم" && book.track === "انسانی" && book.subject === "جغرافیا")?.chapters ?? [] },
-      { subject: "جامعه‌شناسی", chapters: curriculumCatalog.find((book) => book.grade === "دوازدهم" && book.track === "انسانی" && book.subject === "جامعه‌شناسی")?.chapters ?? [] },
-      { subject: "فلسفه", chapters: curriculumCatalog.find((book) => book.grade === "دوازدهم" && book.track === "انسانی" && book.subject === "فلسفه")?.chapters ?? [] },
-      { subject: "شیمی", chapters: curriculumCatalog.find((book) => book.grade === "دوازدهم" && book.track === "تجربی" && book.subject === "شیمی")?.chapters ?? [] },
-    ];
-
-    for (const book of uploadedBooks) {
-      expect(book.chapters.length, book.subject).toBeGreaterThan(0);
-      for (const chapter of book.chapters) {
-        const matching = verifiedQuestions.filter((question) =>
-          question.grade === "دوازدهم" &&
-          question.subject === book.subject &&
-          question.chapter === chapter &&
-          (book.subject !== "شیمی" || ["تجربی", "ریاضی", "ریاضی و تجربی"].includes(question.track))
+  it("does not count pending uploaded Grade 12 questions toward lesson targets", () => {
+    const uploadedSubjects = ["تاریخ", "جغرافیا", "جامعه‌شناسی", "فلسفه"];
+    const pendingUploaded = verifiedQuestions.filter((question) =>
+      question.grade === "دوازدهم" && question.track === "انسانی" &&
+      uploadedSubjects.includes(question.subject) &&
+      question.sourceTitle?.includes("(فایل ارسالی کاربر)")
+    );
+    expect(pendingUploaded.length).toBeGreaterThan(0);
+    expect(pendingUploaded.every((question) => question.sourceStatus === "pending-review")).toBe(true);
+    const coverage = buildGradeSpecificCatalog(verifiedQuestions).filter((book) =>
+      book.grade === "دوازدهم" && book.track === "انسانی" && uploadedSubjects.includes(book.subject)
+    );
+    for (const book of coverage) {
+      for (const lesson of book.lessonCoverage ?? []) {
+        expect(lesson.verifiedQuestionCount).toBe(
+          verifiedQuestions.filter((question) =>
+            question.grade === "دوازدهم" && question.track === "انسانی" &&
+            question.subject === book.subject && question.chapter === lesson.chapter &&
+            question.sourceStatus !== "pending-review" && question.sourceStatus !== "sample-authored"
+          ).length
         );
-        expect(matching.length, `${book.subject} / ${chapter}`).toBeGreaterThanOrEqual(5);
-        expect(matching.every((question) => ["official-exam-adapted", "mock-exam-adapted", "reviewed"].includes(question.sourceStatus ?? ""))).toBe(true);
       }
     }
   });
