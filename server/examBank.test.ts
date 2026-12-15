@@ -62,10 +62,14 @@ describe("curriculum and assessment question bank", () => {
         question.sourceTitle?.includes("تألیفی تحصیل‌یار") ||
         question.reviewerNote?.includes("سؤال تألیفی")
       )) || question.sourceStatus === "sample-authored";
-      if (uploadedSource) {
-        expect(question.sourceStatus).toBe("pending-review");
+      if (uploadedSource && question.sourceStatus === "pending-review") {
         expect(question.sourceQuestionNumber).toBeUndefined();
         expect(question.reviewerNote).toContain("pending-review");
+      } else if (uploadedSource) {
+        // An uploaded file may be accepted only after item-level review is traceable.
+        expect(question.sourceStatus).toBe("reviewed");
+        expect(question.sourceQuestionNumber).toBeTruthy();
+        expect(question.reviewerNote).toContain("تطبیق");
       } else if (authoredReviewed) {
         expect(question.reviewerNote).toContain("تألیفی");
       } else {
@@ -3552,11 +3556,20 @@ it("completes all three shared Grade 12 Vision 3 lessons with five verified ques
 describe("Grade 12 uploaded compilation provenance", () => {
   it("keeps uploaded compilations pending until original exam provenance is traceable", () => {
     const uploadedGrade12 = verifiedQuestions.filter((question) =>
-      question.grade === "دوازدهم" && question.sourceTitle?.includes("(فایل ارسالی کاربر)")
+      question.grade === "دوازدهم" &&
+      question.sourceTitle?.includes("(فایل ارسالی کاربر)") &&
+      question.sourceStatus === "pending-review"
     );
     expect(uploadedGrade12.length).toBeGreaterThan(0);
-    expect(uploadedGrade12.every((question) => question.sourceStatus === "pending-review")).toBe(true);
     expect(uploadedGrade12.every((question) => question.sourceQuestionNumber === undefined)).toBe(true);
     expect(uploadedGrade12.every((question) => question.reviewerNote?.includes("pending-review"))).toBe(true);
+
+    const reviewedUploadedGrade12 = verifiedQuestions.filter((question) =>
+      question.grade === "دوازدهم" &&
+      question.sourceTitle?.includes("(فایل ارسالی کاربر)") &&
+      question.sourceStatus === "reviewed"
+    );
+    expect(reviewedUploadedGrade12.every((question) => Boolean(question.sourceQuestionNumber))).toBe(true);
+    expect(reviewedUploadedGrade12.every((question) => question.reviewerNote?.includes("تطبیق"))).toBe(true);
   });
 });
