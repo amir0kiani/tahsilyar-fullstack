@@ -15,7 +15,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 1,
     explanation: "طبق اتحاد بنیادی مثلثاتی، برای هر x داریم sin²x + cos²x = 1.",
     sourceStatus: "sample-authored", sourceTitle: source12R, sourceQuestionNumber: "بخش حسابان، پرسش‌های ۱ تا ۱۰", verifiedAt,
-    reviewerNote: "تمرین مستقل از مبحث مثلثات در بودجه‌بندی آزمون؛ صورت سؤال و گزینه‌ها تألیفی‌اند."
+    reviewerNote: "سؤال تألیفی مستقل؛ تمرین مستقل از مبحث مثلثات در بودجه‌بندی آزمون؛ صورت سؤال و گزینه‌ها تألیفی‌اند."
   },
   {
     id: "uploaded-math12-trig-002", grade: "دوازدهم", track: "ریاضی", subject: "حسابان",
@@ -25,7 +25,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 2,
     explanation: "دورهٔ تناوب sin(bx) برابر ۲π/|b| است؛ پس برای b=3 دوره ۲π/۳ می‌شود.",
     sourceStatus: "sample-authored", sourceTitle: source12R, sourceQuestionNumber: "بخش حسابان، پرسش‌های ۱ تا ۱۰", verifiedAt,
-    reviewerNote: "سؤال تألیفی برای سنجش تناوب تابع مثلثاتی؛ فرمول و پاسخ مستقل بررسی شده‌اند."
+    reviewerNote: "سؤال تألیفی مستقل؛ سؤال تألیفی برای سنجش تناوب تابع مثلثاتی؛ فرمول و پاسخ مستقل بررسی شده‌اند."
   },
   {
     id: "uploaded-math12-trig-003", grade: "دوازدهم", track: "ریاضی", subject: "حسابان",
@@ -35,7 +35,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 1,
     explanation: "چون sin x بین ۱− و ۱ است، مقدار ۲sin x بین ۲− و ۲ و در نتیجه ۴−۲sin x بین ۲ و ۶ قرار می‌گیرد.",
     sourceStatus: "sample-authored", sourceTitle: source12R, sourceQuestionNumber: "بخش حسابان، پرسش‌های ۱ تا ۱۰", verifiedAt,
-    reviewerNote: "تمرین بازطراحی‌شده از مباحث تابع مثلثاتی و برد؛ محاسبهٔ بازه کنترل شده است."
+    reviewerNote: "سؤال تألیفی مستقل؛ تمرین بازطراحی‌شده از مباحث تابع مثلثاتی و برد؛ محاسبهٔ بازه کنترل شده است."
   },
   {
     id: "uploaded-math12-trig-004", grade: "دوازدهم", track: "ریاضی", subject: "حسابان",
@@ -45,7 +45,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 0,
     explanation: "در ربع دوم مختصات y مثبت و x منفی است؛ بنابراین سینوس مثبت و کسینوس منفی خواهد بود.",
     sourceStatus: "sample-authored", sourceTitle: source12R, sourceQuestionNumber: "بخش حسابان، پرسش‌های ۱ تا ۱۰", verifiedAt,
-    reviewerNote: "سؤال تألیفی بر پایهٔ دایرهٔ مثلثاتی و تعیین علامت نسبت‌ها."
+    reviewerNote: "سؤال تألیفی مستقل؛ سؤال تألیفی بر پایهٔ دایرهٔ مثلثاتی و تعیین علامت نسبت‌ها."
   },
   {
     id: "uploaded-math12-trig-005", grade: "دوازدهم", track: "ریاضی", subject: "حسابان",
@@ -55,7 +55,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 2,
     explanation: "sin(π/6)=۱/۲ و cos(π/3)=۱/۲ است؛ مجموع آن‌ها برابر ۱ می‌شود.",
     sourceStatus: "sample-authored", sourceTitle: source12R, sourceQuestionNumber: "بخش حسابان، پرسش‌های ۱ تا ۱۰", verifiedAt,
-    reviewerNote: "تمرین مستقل از نسبت‌های زاویه‌های خاص؛ پاسخ با مقادیر استاندارد مثلثاتی تطبیق داده شده است."
+    reviewerNote: "سؤال تألیفی مستقل؛ تمرین مستقل از نسبت‌های زاویه‌های خاص؛ پاسخ با مقادیر استاندارد مثلثاتی تطبیق داده شده است."
   },
 
   {
@@ -66,7 +66,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 0,
     explanation: "دترمینان ماتریس دو در دو برابر ad−bc است؛ بنابراین ۲×۴−۱×۳=۵.",
     sourceStatus: "sample-authored", sourceTitle: source12R, sourceQuestionNumber: "بخش هندسه، مبحث ماتریس", verifiedAt,
-    reviewerNote: "تمرین مستقل از مبحث ماتریس؛ داده‌ها و صورت سؤال جدید هستند."
+    reviewerNote: "سؤال تألیفی مستقل؛ تمرین مستقل از مبحث ماتریس؛ داده‌ها و صورت سؤال جدید هستند."
   },
   {
     id: "uploaded-geometry12-matrix-002", grade: "دوازدهم", track: "ریاضی", subject: "هندسه",
@@ -76,7 +76,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 2,
     explanation: "درایه‌های هم‌مکان با هم جمع می‌شوند؛ درایهٔ سطر دوم و ستون اول برابر ۰+۴=۴ است.",
     sourceStatus: "sample-authored", sourceTitle: source12R, sourceQuestionNumber: "بخش هندسه، مبحث ماتریس", verifiedAt,
-    reviewerNote: "سؤال تألیفی برای جمع ماتریس‌ها؛ پاسخ با جمع درایه‌های هم‌مکان به دست می‌آید."
+    reviewerNote: "سؤال تألیفی مستقل؛ سؤال تألیفی برای جمع ماتریس‌ها؛ پاسخ با جمع درایه‌های هم‌مکان به دست می‌آید."
   },
   {
     id: "uploaded-geometry12-matrix-003", grade: "دوازدهم", track: "ریاضی", subject: "هندسه",
@@ -86,7 +86,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 0,
     explanation: "ماتریس همانی عنصر خنثی ضرب ماتریسی است؛ بنابراین ضرب A در I، خود ماتریس A را می‌دهد.",
     sourceStatus: "sample-authored", sourceTitle: source12R, sourceQuestionNumber: "بخش هندسه، مبحث ماتریس", verifiedAt,
-    reviewerNote: "تمرین مفهومی تألیفی دربارهٔ عنصر خنثی ضرب ماتریسی."
+    reviewerNote: "سؤال تألیفی مستقل؛ تمرین مفهومی تألیفی دربارهٔ عنصر خنثی ضرب ماتریسی."
   },
   {
     id: "uploaded-geometry12-matrix-004", grade: "دوازدهم", track: "ریاضی", subject: "هندسه",
@@ -96,7 +96,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 0,
     explanation: "ماتریس مربعی زمانی وارون‌پذیر است که دترمینان آن ناصفر باشد.",
     sourceStatus: "sample-authored", sourceTitle: source12R, sourceQuestionNumber: "بخش هندسه، مبحث ماتریس", verifiedAt,
-    reviewerNote: "سؤال مستقل دربارهٔ شرط وارون‌پذیری؛ گزارهٔ ریاضی کنترل شده است."
+    reviewerNote: "سؤال تألیفی مستقل؛ سؤال مستقل دربارهٔ شرط وارون‌پذیری؛ گزارهٔ ریاضی کنترل شده است."
   },
   {
     id: "uploaded-geometry12-matrix-005", grade: "دوازدهم", track: "ریاضی", subject: "هندسه",
@@ -106,7 +106,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 1,
     explanation: "در ضرب ماتریسی، تعداد ستون‌های ماتریس اول باید با تعداد سطرهای ماتریس دوم برابر باشد؛ مرتبهٔ حاصل از تعداد سطرهای A و ستون‌های B یعنی ۲×۴ است.",
     sourceStatus: "sample-authored", sourceTitle: source12R, sourceQuestionNumber: "بخش هندسه، مبحث ماتریس", verifiedAt,
-    reviewerNote: "تمرین تألیفی دربارهٔ شرط تعریف و مرتبهٔ حاصل‌ضرب ماتریس‌ها."
+    reviewerNote: "سؤال تألیفی مستقل؛ تمرین تألیفی دربارهٔ شرط تعریف و مرتبهٔ حاصل‌ضرب ماتریس‌ها."
   },
 
   {
@@ -117,7 +117,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 2,
     explanation: "مقسوم‌علیه‌های مشترک دو عدد تا ۱۲ ادامه دارند و ۱۲ بزرگ‌ترین آن‌هاست؛ بنابراین ب.م.م برابر ۱۲ است.",
     sourceStatus: "sample-authored", sourceTitle: source12R, sourceQuestionNumber: "بخش ریاضیات گسسته، نظریه اعداد", verifiedAt,
-    reviewerNote: "تمرین مستقل از مبحث ب.م.م و بخش نظریه اعداد."
+    reviewerNote: "سؤال تألیفی مستقل؛ تمرین مستقل از مبحث ب.م.م و بخش نظریه اعداد."
   },
   {
     id: "uploaded-discrete12-number-002", grade: "دوازدهم", track: "ریاضی", subject: "ریاضیات گسسته",
@@ -127,7 +127,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 2,
     explanation: "عدد ۲۹ فقط بر ۱ و خودش بخش‌پذیر است؛ سه گزینهٔ دیگر بر ۳ بخش‌پذیرند.",
     sourceStatus: "sample-authored", sourceTitle: source12R, sourceQuestionNumber: "بخش ریاضیات گسسته، نظریه اعداد", verifiedAt,
-    reviewerNote: "سؤال تألیفی برای تشخیص عدد اول؛ بخش‌پذیری گزینه‌ها بررسی شده است."
+    reviewerNote: "سؤال تألیفی مستقل؛ سؤال تألیفی برای تشخیص عدد اول؛ بخش‌پذیری گزینه‌ها بررسی شده است."
   },
   {
     id: "uploaded-discrete12-number-003", grade: "دوازدهم", track: "ریاضی", subject: "ریاضیات گسسته",
@@ -137,7 +137,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 1,
     explanation: "۷۴=۹×۸+۲؛ پس باقی‌مانده ۲ است.",
     sourceStatus: "sample-authored", sourceTitle: source12R, sourceQuestionNumber: "بخش ریاضیات گسسته، نظریه اعداد", verifiedAt,
-    reviewerNote: "تمرین محاسباتی مستقل دربارهٔ باقی‌ماندهٔ تقسیم."
+    reviewerNote: "سؤال تألیفی مستقل؛ تمرین محاسباتی مستقل دربارهٔ باقی‌ماندهٔ تقسیم."
   },
   {
     id: "uploaded-discrete12-number-004", grade: "دوازدهم", track: "ریاضی", subject: "ریاضیات گسسته",
@@ -147,7 +147,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 1,
     explanation: "۲۳ هنگام تقسیم بر ۵ باقی‌ماندهٔ ۳ دارد؛ بنابراین هر عددی با باقی‌ماندهٔ ۳ به پیمانهٔ ۵ با آن هم‌نهشت است.",
     sourceStatus: "sample-authored", sourceTitle: source12R, sourceQuestionNumber: "بخش ریاضیات گسسته، نظریه اعداد", verifiedAt,
-    reviewerNote: "سؤال تألیفی دربارهٔ هم‌نهشتی؛ محاسبهٔ باقی‌مانده کنترل شده است."
+    reviewerNote: "سؤال تألیفی مستقل؛ سؤال تألیفی دربارهٔ هم‌نهشتی؛ محاسبهٔ باقی‌مانده کنترل شده است."
   },
   {
     id: "uploaded-discrete12-number-005", grade: "دوازدهم", track: "ریاضی", subject: "ریاضیات گسسته",
@@ -157,7 +157,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 1,
     explanation: "در الگوریتم اقلیدس، ب.م.م(a,b)=ب.م.م(b,r) است که r باقی‌ماندهٔ تقسیم a بر b است؛ این روند تا باقی‌ماندهٔ صفر ادامه می‌یابد.",
     sourceStatus: "sample-authored", sourceTitle: source12R, sourceQuestionNumber: "بخش ریاضیات گسسته، نظریه اعداد", verifiedAt,
-    reviewerNote: "تمرین مفهومی مستقل از الگوریتم اقلیدس؛ رابطهٔ بازگشتی ب.م.م بررسی شده است."
+    reviewerNote: "سؤال تألیفی مستقل؛ تمرین مفهومی مستقل از الگوریتم اقلیدس؛ رابطهٔ بازگشتی ب.م.م بررسی شده است."
   },
 
   {
@@ -168,7 +168,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 2,
     explanation: "طبق قانون کولن، نیرو با مجذور فاصله نسبت وارون دارد؛ دو برابر شدن فاصله، نیرو را به یک‌چهارم کاهش می‌دهد.",
     sourceStatus: "sample-authored", sourceTitle: source11T, sourceQuestionNumber: "بخش فیزیک، الکتریسیتهٔ ساکن", verifiedAt,
-    reviewerNote: "سؤال تألیفی بر اساس محدودهٔ الکتریسیتهٔ ساکن در بودجه‌بندی فایل؛ قانون کولن کنترل شده است."
+    reviewerNote: "سؤال تألیفی مستقل؛ سؤال تألیفی بر اساس محدودهٔ الکتریسیتهٔ ساکن در بودجه‌بندی فایل؛ قانون کولن کنترل شده است."
   },
   {
     id: "uploaded-physics11-electrostatics-002", grade: "یازدهم", track: "تجربی", subject: "فیزیک",
@@ -178,7 +178,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 0,
     explanation: "جهت میدان الکتریکی، جهت نیروی وارد بر یک بار آزمایشی مثبت در آن نقطه تعریف می‌شود.",
     sourceStatus: "sample-authored", sourceTitle: source11T, sourceQuestionNumber: "بخش فیزیک، الکتریسیتهٔ ساکن", verifiedAt,
-    reviewerNote: "تمرین مفهومی مستقل دربارهٔ تعریف جهت میدان الکتریکی."
+    reviewerNote: "سؤال تألیفی مستقل؛ تمرین مفهومی مستقل دربارهٔ تعریف جهت میدان الکتریکی."
   },
   {
     id: "uploaded-physics11-electrostatics-003", grade: "یازدهم", track: "تجربی", subject: "فیزیک",
@@ -188,7 +188,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 3,
     explanation: "میدان بار نقطه‌ای از رابطهٔ E=k|q|/r² به دست می‌آید؛ بنابراین با مجذور فاصله نسبت وارون دارد.",
     sourceStatus: "sample-authored", sourceTitle: source11T, sourceQuestionNumber: "بخش فیزیک، الکتریسیتهٔ ساکن", verifiedAt,
-    reviewerNote: "سؤال تألیفی برای سنجش وابستگی میدان به فاصله؛ رابطهٔ میدان بار نقطه‌ای بررسی شده است."
+    reviewerNote: "سؤال تألیفی مستقل؛ سؤال تألیفی برای سنجش وابستگی میدان به فاصله؛ رابطهٔ میدان بار نقطه‌ای بررسی شده است."
   },
   {
     id: "uploaded-physics11-electrostatics-004", grade: "یازدهم", track: "تجربی", subject: "فیزیک",
@@ -198,7 +198,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 2,
     explanation: "در فرایند انتقال الکترون، بار از یک جسم به جسم دیگر منتقل می‌شود و بار کل یک دستگاه منزوی پایسته می‌ماند؛ پس مجموع بار دو جسم صفر است.",
     sourceStatus: "sample-authored", sourceTitle: source11T, sourceQuestionNumber: "بخش فیزیک، الکتریسیتهٔ ساکن", verifiedAt,
-    reviewerNote: "تمرین مستقل دربارهٔ پایستگی بار؛ فرض منزوی‌بودن دستگاه در متن مشخص شده است."
+    reviewerNote: "سؤال تألیفی مستقل؛ تمرین مستقل دربارهٔ پایستگی بار؛ فرض منزوی‌بودن دستگاه در متن مشخص شده است."
   },
   {
     id: "uploaded-physics11-electrostatics-005", grade: "یازدهم", track: "تجربی", subject: "فیزیک",
@@ -208,6 +208,6 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     correctIndex: 0,
     explanation: "اختلاف پتانسیل برابر تغییر انرژی پتانسیل الکتریکی به ازای واحد بار است؛ یکای آن ولت یا ژول بر کولن است.",
     sourceStatus: "sample-authored", sourceTitle: source11T, sourceQuestionNumber: "بخش فیزیک، الکتریسیتهٔ ساکن", verifiedAt,
-    reviewerNote: "سؤال مستقل از ابتدای مبحث پتانسیل الکتریکی که در بودجه‌بندی فایل آمده است."
+    reviewerNote: "سؤال تألیفی مستقل؛ سؤال مستقل از ابتدای مبحث پتانسیل الکتریکی که در بودجه‌بندی فایل آمده است."
   }
 ];
