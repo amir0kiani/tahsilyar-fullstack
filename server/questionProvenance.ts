@@ -111,10 +111,11 @@ export function isQuestionEligibleForBank(question: QuestionProvenanceFields): b
 }
 
 /**
- * Sample-authored exercises remain visible as practice material, but unverified
- * uploads and other pending-review records stay hidden from students.
+ * Only eligible verified questions and explicitly labeled sample-authored exercises
+ * are visible; ambiguous or pending-review source records stay hidden.
  */
 export function isStudentQuestionVisible(question: QuestionProvenanceFields): boolean {
   const normalized = normalizeQuestionProvenance(question);
-  return normalized.verificationStatus !== "pending_review" || normalized.sourceType === "authored";
+  return isQuestionEligibleForBank(normalized) ||
+    (normalized.verificationStatus === "pending_review" && normalized.sourceType === "authored");
 }
