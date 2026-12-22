@@ -150,7 +150,6 @@ em { color: var(--turquoise-dark); font-style: normal; }
   position: relative;
   font-family: "Sahel", "Vazirmatn", sans-serif;
 }
-.auth-page, .auth-page * { font-family: "Sahel", "Vazirmatn", sans-serif; }
 .auth-panel { min-height: 100vh; position: relative; z-index: 1; }
 .auth-brand-panel {
   padding: 55px clamp(40px, 7vw, 115px);
