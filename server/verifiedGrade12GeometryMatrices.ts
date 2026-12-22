@@ -10,7 +10,7 @@ export const verifiedGrade12GeometryMatrices: ExamQuestion[] = [
     grade: "دوازدهم", track: "ریاضی", subject: "هندسه", chapter: "ماتریس و کاربردها",
     topic: "جمع ماتریس‌های هم‌مرتبه", difficulty: "آسان",
     prompt: "اگر A=[[۱، ۲]، [۳، ۴]] و B=[[۲، ۰]، [۱، ۵]] باشند، درایهٔ سطر دوم و ستون اول A+B کدام است؟",
-    options: ["۳", "۴", "۵", "۶"], correctIndex: 2,
+    options: ["۳", "۴", "۵", "۶"], correctIndex: 1,
     explanation: "در جمع ماتریس‌های هم‌مرتبه، درایه‌های متناظر جمع می‌شوند؛ درایهٔ موردنظر برابر ۳+۱=۴ است.",
     sourceStatus: "curriculum-verified", sourceTitle, sourceUrl, sourceYear: "۱۴۰۵",
     verifiedAt, reviewerNote: "مفهوم جمع درایه‌های متناظر مطابق درس اول فصل اول، صفحه چاپی ۱۴ کتاب بررسی شد؛ محاسبه مستقل بازبینی شد."
