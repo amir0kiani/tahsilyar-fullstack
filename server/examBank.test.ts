@@ -3342,7 +3342,7 @@ it("completes all three shared Grade 12 Vision 3 lessons with five verified ques
     expect(pending.every((question) => question.sourceStatus === "pending-review")).toBe(true);
     expect(pending.every((question) => question.reviewerNote?.includes("pending-review"))).toBe(true);
     expect(pending.every((question) => !isStudentAssessmentQuestionVisible(question))).toBe(true);
-    expect(isStudentAssessmentQuestionVisible({ sourceStatus: "curriculum-verified" })).toBe(true);
+    expect(isStudentAssessmentQuestionVisible({ sourceStatus: "curriculum-verified", sourceTitle: "کتاب درسی زیست‌شناسی", sourceUrl: "https://dl.daneshchi.ir/file/chap-school/Biology-12.pdf", reviewerNote: "محتوا با کتاب درسی تطبیق داده شد.", verifiedAt: new Date("2026-12-22T00:00:00.000Z") })).toBe(true);
     const coverage = buildGradeSpecificCatalog(verifiedQuestions).find((item) =>
       item.grade === "دوازدهم" && item.track === "تجربی" && item.subject === "زیست‌شناسی"
     );
