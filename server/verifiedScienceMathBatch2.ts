@@ -6,7 +6,7 @@ const reviewNote = "بر اساس مبحث و الگوی پرسش‌های دف�
 function item(input: {
   id: string; grade: string; track: string; subject: string; chapter: string; topic: string;
   prompt: string; options: [string, string, string, string]; correctIndex: number;
-  explanation: string; sourceTitle: string; sourceQuestionNumber: string;
+  explanation: string; sourceTitle: string; sourceQuestionNumber?: string;
   difficulty?: "آسان" | "متوسط" | "سخت"; sourceStatus?: ExamQuestion["sourceStatus"]; reviewerNote?: string;
 }): ExamQuestion {
   return {
