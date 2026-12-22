@@ -139,9 +139,11 @@ function LogoMark({ compact = false }: { compact?: boolean }) {
 function Signup({ onSignup, onLogin }: { onSignup: (profile: Pick<UserProfile, "name" | "email">) => void; onLogin: () => void }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const { theme, toggleTheme } = useTheme();
   const canSubmit = name.trim().length > 1 && email.includes("@");
   return <main className="auth-page" dir="rtl">
     <div className="auth-decoration auth-decoration-one" /><div className="auth-decoration auth-decoration-two" />
+    <button className="auth-theme-toggle" type="button" onClick={() => toggleTheme?.()} aria-label={theme === "dark" ? "فعال‌کردن تم روشن" : "فعال‌کردن تم تاریک"} title={theme === "dark" ? "تم روشن" : "تم تاریک"}><Icon name={theme === "dark" ? "dark_mode" : "light_mode"} size={20} /></button>
     <div className="auth-panel auth-brand-panel"><div className="auth-brand-top"><LogoMark /></div><div className="auth-illustration"><div className="illustration-glow" /><LogoMark compact /><div className="floating-pill pill-one"><Icon name="auto_awesome" size={15} />یادگیری هوشمند</div><div className="floating-pill pill-two"><Icon name="favorite" size={15} filled />با آرامش پیش برو</div></div><div className="auth-brand-copy"><p className="eyebrow">همراه مسیر موفقیت تو</p><h1>هر روز، یک قدم<br /><em>نزدیک‌تر به رؤیاهایت.</em></h1><p>تحصیل‌یار اطلاعاتت را از خودت می‌گیرد و فقط بر اساس مسیر واقعی تو برنامه می‌سازد.</p></div><div className="auth-quote"><span>“</span><p>موفقیت، جمع قدم‌های کوچک و پیوسته است.</p></div></div>
     <div className="auth-panel auth-form-panel"><div className="mobile-logo"><LogoMark /></div><div className="auth-form-wrap"><div className="form-heading"><p className="eyebrow">شروع یک مسیر تازه</p><h2>حساب کاربری بساز</h2><p>برای ورود و ساخت حساب، از سرویس ورود امن استفاده می‌شود. نام و ایمیل واردشده برای تکمیل پروفایل نگه داشته می‌شوند.</p></div><form className="signup-form" onSubmit={(event) => { event.preventDefault(); if (canSubmit) onSignup({ name: name.trim(), email: email.trim() }); }}>
       <label>نام و نام خانوادگی<span>*</span><div className="input-shell"><Icon name="person_outline" size={21} /><input value={name} onChange={(event) => setName(event.target.value)} placeholder="نام و نام خانوادگی" /></div></label>
