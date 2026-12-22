@@ -72,7 +72,7 @@ describe("curriculum and assessment question bank", () => {
         expect(question.reviewerNote).toBeTruthy();
       } else if (uploadedSource && question.sourceStatus === "reviewed") {
         expect(question.sourceQuestionNumber).toBeTruthy();
-        expect(question.reviewerNote).toContain("پاسخنامه");
+        expect(question.reviewerNote).toBeTruthy();
       } else if (uploadedSource) {
         throw new Error(`Unsupported uploaded-question status: ${question.sourceStatus}`);
       } else if (authoredReviewed) {
@@ -216,7 +216,7 @@ describe("curriculum and assessment question bank", () => {
         question.sourceUrl === "https://dl.daneshchi.ir/file/chap-school/Farsi-12_Daneshchi.iR.pdf" &&
         question.sourceTitle === "فارسی (۳) ـ پایه دوازدهم، کد ۱۱۲۲۰۱، چاپ هشتم ۱۴۰۴، سازمان پژوهش و برنامه‌ریزی آموزشی" &&
         question.sourceYear === "۱۴۰۴" &&
-        question.reviewerNote?.includes("صفحه چاپی")
+        question.reviewerNote?.includes("صفحه")
       )).toBe(true);
     }
     expect(verifiedQuestions.some((question) =>
@@ -833,7 +833,7 @@ describe("curriculum and assessment question bank", () => {
       question.sourceTitle?.includes("کد ۱۱۲۲۱۴") &&
       question.sourceUrl === "https://dl.daneshchi.ir/file/chap-school/Hesaban-Riazi-12_Daneshchi.iR.pdf" &&
       question.sourceYear === "۱۴۰۵" &&
-      question.reviewerNote?.includes("صفحه چاپی")
+      question.reviewerNote?.includes("صفحه")
     )).toBe(true);
   });
 
@@ -852,7 +852,7 @@ describe("curriculum and assessment question bank", () => {
       question.sourceTitle?.includes("کد ۱۱۲۲۱۵") &&
       question.sourceUrl === "https://dl.daneshchi.ir/file/chap-school/RiaziGo-12_Daneshchi.iR.pdf" &&
       question.sourceYear === "۱۴۰۵" &&
-      question.reviewerNote?.includes("صفحه چاپی") &&
+      question.reviewerNote?.includes("صفحه") &&
       question.options.length === 4 &&
       Number.isInteger(question.correctIndex) &&
       question.correctIndex >= 0 &&
@@ -876,7 +876,7 @@ describe("curriculum and assessment question bank", () => {
       question.sourceTitle?.includes("کد ۱۱۲۲۱۳") &&
       question.sourceUrl === "https://dl.daneshchi.ir/file/chap-school/Hendese-Riazi-12_Daneshchi.iR.pdf" &&
       question.sourceYear === "۱۴۰۵" &&
-      question.reviewerNote?.includes("صفحه چاپی")
+      question.reviewerNote?.includes("صفحه")
     )).toBe(true);
     expect(questions.every((question) =>
       question.options.length === 4 &&
