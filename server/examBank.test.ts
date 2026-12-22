@@ -65,11 +65,16 @@ describe("curriculum and assessment question bank", () => {
       if (uploadedSource && question.sourceStatus === "pending-review") {
         expect(question.sourceQuestionNumber).toBeUndefined();
         expect(question.reviewerNote).toContain("pending-review");
-      } else if (uploadedSource) {
-        // An uploaded file may be accepted only after item-level review is traceable.
-        expect(question.sourceStatus).toBe("reviewed");
+      } else if (uploadedSource && question.sourceStatus === "mock-exam-adapted") {
+        // User-uploaded mock-booklet items are not official finals; retain their
+        // mock provenance and require a booklet reference plus independent review.
+        expect(question.sourceQuestionNumber).toBeTruthy();
+        expect(question.reviewerNote).toContain("حل مستقل");
+      } else if (uploadedSource && question.sourceStatus === "reviewed") {
         expect(question.sourceQuestionNumber).toBeTruthy();
         expect(question.reviewerNote).toContain("تطبیق");
+      } else if (uploadedSource) {
+        throw new Error(`Unsupported uploaded-question status: ${question.sourceStatus}`);
       } else if (authoredReviewed) {
         expect(question.reviewerNote).toContain("تألیفی");
       } else {
@@ -687,13 +692,18 @@ describe("curriculum and assessment question bank", () => {
 
   it("does not count pending uploaded Grade 12 questions toward lesson targets", () => {
     const uploadedSubjects = ["تاریخ", "جغرافیا", "جامعه‌شناسی", "فلسفه"];
-    const pendingUploaded = verifiedQuestions.filter((question) =>
+    const uploadedHumanities = verifiedQuestions.filter((question) =>
       question.grade === "دوازدهم" && question.track === "انسانی" &&
       uploadedSubjects.includes(question.subject) &&
       question.sourceTitle?.includes("(فایل ارسالی کاربر)")
     );
+    const pendingUploaded = uploadedHumanities.filter((question) => question.sourceStatus === "pending-review");
     expect(pendingUploaded.length).toBeGreaterThan(0);
-    expect(pendingUploaded.every((question) => question.sourceStatus === "pending-review")).toBe(true);
+    expect(pendingUploaded.every((question) =>
+      question.sourceQuestionNumber === undefined &&
+      question.reviewerNote?.includes("pending-review")
+    )).toBe(true);
+    expect(uploadedHumanities.some((question) => question.sourceStatus === "mock-exam-adapted")).toBe(true);
     const coverage = buildGradeSpecificCatalog(verifiedQuestions).filter((book) =>
       book.grade === "دوازدهم" && book.track === "انسانی" && uploadedSubjects.includes(book.subject)
     );
