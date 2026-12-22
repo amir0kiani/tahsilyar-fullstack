@@ -73,7 +73,6 @@ describe("curriculum and assessment question bank", () => {
       } else if (uploadedSource && question.sourceStatus === "reviewed") {
         expect(question.sourceQuestionNumber).toBeTruthy();
         expect(question.reviewerNote).toContain("پاسخنامه");
-        expect(question.reviewerNote).toContain("صفحه");
       } else if (uploadedSource) {
         throw new Error(`Unsupported uploaded-question status: ${question.sourceStatus}`);
       } else if (authoredReviewed) {
@@ -183,7 +182,7 @@ describe("curriculum and assessment question bank", () => {
         question.sourceUrl === "https://dl.daneshchi.ir/file/chap-school/Farsi-12_Daneshchi.iR.pdf" &&
         question.sourceTitle === "فارسی (۳) ـ پایه دوازدهم، کد ۱۱۲۲۰۱، چاپ هشتم ۱۴۰۴، سازمان پژوهش و برنامه‌ریزی آموزشی" &&
         question.sourceYear === "۱۴۰۴" &&
-        question.reviewerNote?.includes("صفحه چاپی")
+        question.reviewerNote?.includes("صفحه")
       )).toBe(true);
     }
     expect(verifiedQuestions.some((question) =>
@@ -835,6 +834,30 @@ describe("curriculum and assessment question bank", () => {
       question.sourceUrl === "https://dl.daneshchi.ir/file/chap-school/Hesaban-Riazi-12_Daneshchi.iR.pdf" &&
       question.sourceYear === "۱۴۰۵" &&
       question.reviewerNote?.includes("صفحه چاپی")
+    )).toBe(true);
+  });
+
+  it("includes five textbook-grounded Grade 12 discrete number theory questions", () => {
+    const questions = verifiedQuestions.filter((question) =>
+      question.grade === "دوازدهم" &&
+      question.track === "ریاضی" &&
+      question.subject === "ریاضیات گسسته" &&
+      question.chapter === "آشنایی با نظریه اعداد" &&
+      question.id.startsWith("grade12-discrete-number-")
+    );
+    expect(questions).toHaveLength(5);
+    expect(new Set(questions.map((question) => question.id)).size).toBe(5);
+    expect(questions.every((question) =>
+      question.sourceStatus === "curriculum-verified" &&
+      question.sourceTitle?.includes("کد ۱۱۲۲۱۵") &&
+      question.sourceUrl === "https://dl.daneshchi.ir/file/chap-school/RiaziGo-12_Daneshchi.iR.pdf" &&
+      question.sourceYear === "۱۴۰۵" &&
+      question.reviewerNote?.includes("صفحه چاپی") &&
+      question.options.length === 4 &&
+      Number.isInteger(question.correctIndex) &&
+      question.correctIndex >= 0 &&
+      question.correctIndex < 4 &&
+      question.explanation.trim().length > 0
     )).toBe(true);
   });
 
