@@ -2600,7 +2600,7 @@ describe("curriculum and assessment question bank", () => {
   it("reports complete Dini lesson coverage in all three tracks without cross-track leakage", () => {
     const diniRows = verifiedQuestions
       .filter((question) => question.grade === "یازدهم" && question.subject === "دین و زندگی")
-      .map(({ track, grade, subject, chapter, sourceStatus }) => ({ track, grade, subject, chapter, sourceStatus }));
+      .map(({ track, grade, subject, chapter, sourceStatus, sourceTitle, sourceUrl, sourceQuestionNumber, verifiedAt, reviewerNote }) => ({ track, grade, subject, chapter, sourceStatus, sourceTitle, sourceUrl, sourceQuestionNumber, verifiedAt, reviewerNote }));
     const catalog = buildGradeSpecificCatalog(diniRows);
 
     for (const track of ["انسانی", "ریاضی", "تجربی"]) {
@@ -2660,7 +2660,7 @@ describe("curriculum and assessment question bank", () => {
 
     const rows = verifiedQuestions
       .filter((question) => question.grade === "یازدهم" && question.subject === "زبان انگلیسی")
-      .map(({ track, grade, subject, chapter, sourceStatus }) => ({ track, grade, subject, chapter, sourceStatus }));
+      .map(({ track, grade, subject, chapter, sourceStatus, sourceTitle, sourceUrl, sourceQuestionNumber, verifiedAt, reviewerNote }) => ({ track, grade, subject, chapter, sourceStatus, sourceTitle, sourceUrl, sourceQuestionNumber, verifiedAt, reviewerNote }));
     const catalog = buildGradeSpecificCatalog(rows);
     const book = catalog.find((item) =>
       item.grade === "یازدهم" && item.track === "عمومی" && item.subject === "زبان انگلیسی"
@@ -2736,7 +2736,7 @@ describe("curriculum and assessment question bank", () => {
   it("maps all 18 official Grade 11 Persian lessons and preserves the eight chapter groupings", () => {
     const rows = verifiedQuestions
       .filter((question) => question.grade === "یازدهم")
-      .map(({ track, grade, subject, chapter, sourceStatus }) => ({ track, grade, subject, chapter, sourceStatus }));
+      .map(({ track, grade, subject, chapter, sourceStatus, sourceTitle, sourceUrl, sourceQuestionNumber, verifiedAt, reviewerNote }) => ({ track, grade, subject, chapter, sourceStatus, sourceTitle, sourceUrl, sourceQuestionNumber, verifiedAt, reviewerNote }));
     const catalog = buildGradeSpecificCatalog(rows);
     const persian = catalog.find((book) =>
       book.grade === "یازدهم" && book.track === "عمومی" && book.subject === "فارسی"
@@ -2831,7 +2831,7 @@ describe("curriculum and assessment question bank", () => {
   it("audits every eligible Grade 11 book and confirms all lessons meet target", () => {
     const rows = verifiedQuestions
       .filter((question) => question.grade === "یازدهم")
-      .map(({ track, grade, subject, chapter, sourceStatus }) => ({ track, grade, subject, chapter, sourceStatus }));
+      .map(({ track, grade, subject, chapter, sourceStatus, sourceTitle, sourceUrl, sourceQuestionNumber, verifiedAt, reviewerNote }) => ({ track, grade, subject, chapter, sourceStatus, sourceTitle, sourceUrl, sourceQuestionNumber, verifiedAt, reviewerNote }));
     const catalog = buildGradeSpecificCatalog(rows);
     const eligibleBooks = catalog.filter((book) =>
       book.grade === "یازدهم" && isGrade11AssessmentSubjectEligible(book.track, book.subject)
