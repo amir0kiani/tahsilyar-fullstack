@@ -49,7 +49,6 @@ function inferSourceType(question: QuestionProvenanceFields): QuestionSourceType
   if (/فایل ارسالی کاربر/.test(title)) return "user_upload";
   if (/chap\.sch\.ir|daneshchi\.ir|roshd\.ir/i.test(question.sourceUrl ?? "")) return "textbook";
   if (/کتاب درسی|کتاب آموزشی|کتاب پایه/.test(title)) return "textbook";
-  if (question.sourceUrl) return "textbook";
   if (question.sourceQuestionNumber && title) return "user_upload";
   return "unknown";
 }
