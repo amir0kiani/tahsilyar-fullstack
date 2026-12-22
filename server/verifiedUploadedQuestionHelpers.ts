@@ -30,10 +30,12 @@ export function buildUploadedLessonQuestions(input: {
     options: row.options,
     correctIndex: row.correctIndex,
     explanation: row.explanation,
-    sourceStatus: "official-exam-adapted",
+    sourceStatus: "pending-review",
     sourceTitle: input.sourceTitle,
-    sourceQuestionNumber: "درس " + input.lessonNumber + "؛ گزیده " + (index + 1) + " (شماره اصلی در فایل گردآوری‌شده مشخص نشده)",
+    // The uploaded compilation has no traceable original exam question number.
+    // Do not fabricate one or classify these items as official-exam adapted.
+    sourceQuestionNumber: undefined,
     verifiedAt: new Date("2026-11-01T00:00:00.000Z"),
-    reviewerNote: "صورت سؤال برای قالب چهارگزینه‌ای تحصیل‌یار بازنویسی شده است؛ مبنا، پرسش‌ها و پاسخ‌های بخش همین درس در فایل ارسالی کاربر است. متن عین سؤال رسمی نیست."
+    reviewerNote: "pending-review: صورت سؤال از فایل ارسالی کاربر بازنویسی شده، اما شماره سؤال اصلی، آزمون/سال رسمی و پاسخ‌نامه مستقلِ قابل ردیابی در فراداده موجود نیست. تا دریافت و تطبیق منبع اصلی، در حدنصاب و بانک قابل ارائه به دانش‌آموز محاسبه نمی‌شود."
   }));
 }
