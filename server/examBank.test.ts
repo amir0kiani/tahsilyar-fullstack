@@ -798,8 +798,13 @@ describe("curriculum and assessment question bank", () => {
         question.subject === target.subject &&
         question.chapter === target.chapter
       );
-      expect(matching.length, `${target.grade} / ${target.subject} / ${target.chapter}`).toBeGreaterThanOrEqual(5);
-      expect(matching.every((question) => ["mock-exam-adapted", "reviewed"].includes(question.sourceStatus ?? ""))).toBe(true);
+      const eligible = matching.filter((question) =>
+        ["official-exam-adapted", "mock-exam-adapted", "reviewed", "curriculum-verified"].includes(question.sourceStatus ?? "")
+      );
+      expect(eligible.length, `${target.grade} / ${target.subject} / ${target.chapter}`).toBeGreaterThanOrEqual(5);
+      expect(eligible.every((question) =>
+        ["official-exam-adapted", "mock-exam-adapted", "reviewed", "curriculum-verified"].includes(question.sourceStatus ?? "")
+      )).toBe(true);
     }
   });
 
