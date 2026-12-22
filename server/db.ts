@@ -20,8 +20,10 @@ import { curriculumCatalog } from "./curriculumCatalog";
 import { verifiedQuestions } from "./verifiedQuestionBank";
 import { canonicalizeGrade11AssessmentChapter, canonicalizeGrade11AssessmentQuestion, isGrade11AssessmentQuestionEligible, isGrade11AssessmentSubjectEligible } from "./grade11AssessmentEligibility";
 import { canonicalizeGrade12AssessmentQuestion, isGrade12AssessmentQuestionEligible, isGrade12AssessmentSubjectEligible } from "./grade12AssessmentEligibility";
+import { normalizeQuestionProvenance, isQuestionEligibleForBank, isStudentQuestionVisible, type QuestionProvenanceFields } from "./questionProvenance";
 
 const allStarterQuestions = [...starterQuestions, ...verifiedQuestions]
+  .map(normalizeQuestionProvenance)
   .map(canonicalizeGrade11AssessmentQuestion)
   .filter(isGrade11AssessmentQuestionEligible)
   .map(canonicalizeGrade12AssessmentQuestion)
@@ -305,7 +307,11 @@ async function ensureAssessmentBankSeeded(db: NonNullable<Awaited<ReturnType<typ
       for (let offset = 0; offset < missingQuestions.length; offset += 100) {
         const chunk = missingQuestions.slice(offset, offset + 100);
         await db.insert(examQuestionRows).values(chunk.map((question) => ({
-          ...question, sourceStatus: question.sourceStatus ?? "sample-authored", isActive: question.sourceStatus === "pending-review" ? 0 : 1,
+          ...question,
+          sourceStatus: question.sourceStatus ?? "sample-authored",
+          verificationStatus: question.verificationStatus,
+          sourceType: question.sourceType,
+          isActive: question.verificationStatus === "pending_review" && question.sourceType !== "authored" ? 0 : 1,
         })));
       }
       const chapterKeys = new Set(existingChapterRows.map((row) => [row.track, row.grade, row.subject, row.chapter].join("::")));
@@ -321,8 +327,8 @@ async function ensureAssessmentBankSeeded(db: NonNullable<Awaited<ReturnType<typ
   catch (error) { assessmentSeedPromise = null; throw error; }
 }
 
-export function isStudentAssessmentQuestionVisible(question: { sourceStatus?: string }) {
-  return question.sourceStatus !== "pending-review";
+export function isStudentAssessmentQuestionVisible(question: QuestionProvenanceFields) {
+  return isStudentQuestionVisible(question);
 }
 
 function filterBundledQuestions(filters: AssessmentFilters) {
@@ -377,7 +383,8 @@ export async function getAssessmentQuestions(filters: AssessmentFilters = {}) {
     await ensureAssessmentBankSeeded(db);
     const rows = await db.select().from(examQuestionRows).where(eq(examQuestionRows.isActive, 1));
     return rows
-      .map((question) => canonicalizeGrade11AssessmentQuestion(question as typeof allStarterQuestions[number]))
+      .map((question) => normalizeQuestionProvenance(question as typeof allStarterQuestions[number]))
+      .map(canonicalizeGrade11AssessmentQuestion)
       .filter(isGrade11AssessmentQuestionEligible)
       .map(canonicalizeGrade12AssessmentQuestion)
       .filter(isStudentAssessmentQuestionVisible)
@@ -403,9 +410,9 @@ export function questionMatchesBookTrack(questionTrack: string, bookTrack: strin
   return questionTrack === bookTrack;
 }
 
-export function buildGradeSpecificCatalog(questionRows: Array<{ track: string; grade: string; subject: string; chapter: string; sourceStatus?: string }>) {
-  const isVerified = (status?: string) => Boolean(status && status !== "sample-authored" && status !== "pending-review");
+export function buildGradeSpecificCatalog(questionRows: Array<{ track: string; grade: string; subject: string; chapter: string } & QuestionProvenanceFields>) {
   const assessmentQuestionRows = questionRows
+    .map(normalizeQuestionProvenance)
     .map(canonicalizeGrade11AssessmentQuestion)
     .filter(isGrade11AssessmentQuestionEligible)
     .map(canonicalizeGrade12AssessmentQuestion)
@@ -429,7 +436,7 @@ export function buildGradeSpecificCatalog(questionRows: Array<{ track: string; g
       ...book,
       chapters,
       questionCount: bookQuestions.length,
-      verifiedQuestionCount: bookQuestions.filter((question) => isVerified(question.sourceStatus)).length,
+      verifiedQuestionCount: bookQuestions.filter(isQuestionEligibleForBank).length,
       targetQuestionsPerLesson: 5,
     };
   });
@@ -443,7 +450,7 @@ export function buildGradeSpecificCatalog(questionRows: Array<{ track: string; g
     const current = extras.get(key) ?? { track: question.track, grade: question.grade, subject: question.subject, chapters: [], questionCount: 0, verifiedQuestionCount: 0, targetQuestionsPerLesson: 5 };
     if (!current.chapters.includes(question.chapter)) current.chapters.push(question.chapter);
     current.questionCount += 1;
-    if (isVerified(question.sourceStatus)) current.verifiedQuestionCount += 1;
+    if (isQuestionEligibleForBank(question)) current.verifiedQuestionCount += 1;
     extras.set(key, current);
   }
 
@@ -458,7 +465,7 @@ export function buildGradeSpecificCatalog(questionRows: Array<{ track: string; g
         .filter((chapter) => chapter !== "کل کتاب" && !(book.assessmentExcludedChapters ?? []).includes(chapter))
         .map((chapter) => {
           const lessonQuestions = bookQuestions.filter((question) => book.grade === "یازدهم" && book.subject === "دین و زندگی" ? canonicalizeGrade11AssessmentChapter(question.track, question.subject, question.chapter) === canonicalizeGrade11AssessmentChapter(book.track, book.subject, chapter) : question.chapter === chapter);
-          const verifiedQuestionCount = lessonQuestions.filter((question) => isVerified(question.sourceStatus)).length;
+          const verifiedQuestionCount = lessonQuestions.filter(isQuestionEligibleForBank).length;
           return {
             chapter,
             questionCount: lessonQuestions.length,
@@ -482,22 +489,22 @@ export function buildGradeSpecificCatalog(questionRows: Array<{ track: string; g
 export async function getAssessmentCatalog() {
   const db = await getDb();
   if (!db) {
-    return buildGradeSpecificCatalog(allStarterQuestions.map((question) => ({
-      track: question.track, grade: question.grade, subject: question.subject, chapter: question.chapter, sourceStatus: question.sourceStatus,
-    })));
+    return buildGradeSpecificCatalog(allStarterQuestions);
   }
   try {
     await ensureAssessmentBankSeeded(db);
     const questionRows = await db.select({
       track: examQuestionRows.track, grade: examQuestionRows.grade, subject: examQuestionRows.subject,
       chapter: examQuestionRows.chapter, sourceStatus: examQuestionRows.sourceStatus,
+      verificationStatus: examQuestionRows.verificationStatus, sourceType: examQuestionRows.sourceType,
+      sourceTitle: examQuestionRows.sourceTitle, sourceUrl: examQuestionRows.sourceUrl,
+      sourceQuestionNumber: examQuestionRows.sourceQuestionNumber, verifiedAt: examQuestionRows.verifiedAt,
+      reviewerNote: examQuestionRows.reviewerNote,
     }).from(examQuestionRows).where(eq(examQuestionRows.isActive, 1));
     return buildGradeSpecificCatalog(questionRows);
   } catch (error) {
     console.warn("[Assessment] Curriculum unavailable; using bundled grade-specific catalog:", error);
-    return buildGradeSpecificCatalog(allStarterQuestions.map((question) => ({
-      track: question.track, grade: question.grade, subject: question.subject, chapter: question.chapter, sourceStatus: question.sourceStatus,
-    })));
+    return buildGradeSpecificCatalog(allStarterQuestions);
   }
 }
 
