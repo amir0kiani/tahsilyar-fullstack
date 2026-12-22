@@ -818,6 +818,24 @@ describe("curriculum and assessment question bank", () => {
     }
   });
 
+  it("includes five textbook-grounded Grade 12 calculus trigonometry questions", () => {
+    const questions = verifiedQuestions.filter((question) =>
+      question.grade === "دوازدهم" &&
+      question.track === "ریاضی" &&
+      question.subject === "حسابان" &&
+      question.chapter === "مثلثات"
+    );
+    expect(questions).toHaveLength(5);
+    expect(new Set(questions.map((question) => question.id)).size).toBe(5);
+    expect(questions.every((question) =>
+      question.sourceStatus === "curriculum-verified" &&
+      question.sourceTitle?.includes("کد ۱۱۲۲۱۴") &&
+      question.sourceUrl === "https://dl.daneshchi.ir/file/chap-school/Hesaban-Riazi-12_Daneshchi.iR.pdf" &&
+      question.sourceYear === "۱۴۰۵" &&
+      question.reviewerNote?.includes("صفحه چاپی")
+    )).toBe(true);
+  });
+
   it("does not use whole-book placeholders for the three specialized tracks", () => {
     expect(curriculumCatalog.filter((book) => book.track !== "عمومی").every((book) =>
       book.chapters.length > 0 && !book.chapters.includes("کل کتاب")
