@@ -14,8 +14,8 @@ export type QuestionProvenanceFields = {
   sourceQuestionNumber?: string | null;
   verifiedAt?: Date | string | null;
   reviewerNote?: string | null;
-  verificationStatus?: QuestionVerificationStatus | null;
-  sourceType?: QuestionSourceType | null;
+  verificationStatus?: string | null;
+  sourceType?: string | null;
 };
 
 const knownSourceTypes = new Set<QuestionSourceType>([
@@ -23,7 +23,7 @@ const knownSourceTypes = new Set<QuestionSourceType>([
 ]);
 
 function inferSourceType(question: QuestionProvenanceFields): QuestionSourceType {
-  if (question.sourceType && knownSourceTypes.has(question.sourceType)) return question.sourceType;
+  if (question.sourceType && knownSourceTypes.has(question.sourceType as QuestionSourceType)) return question.sourceType as QuestionSourceType;
 
   switch (question.sourceStatus) {
     case "official-exam":
