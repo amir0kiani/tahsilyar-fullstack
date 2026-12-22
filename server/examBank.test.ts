@@ -72,7 +72,8 @@ describe("curriculum and assessment question bank", () => {
         expect(question.reviewerNote).toBeTruthy();
       } else if (uploadedSource && question.sourceStatus === "reviewed") {
         expect(question.sourceQuestionNumber).toBeTruthy();
-        expect(question.reviewerNote).toContain("تطبیق");
+        expect(question.reviewerNote).toContain("پاسخنامه");
+        expect(question.reviewerNote).toContain("صفحه");
       } else if (uploadedSource) {
         throw new Error(`Unsupported uploaded-question status: ${question.sourceStatus}`);
       } else if (authoredReviewed) {
@@ -823,7 +824,8 @@ describe("curriculum and assessment question bank", () => {
       question.grade === "دوازدهم" &&
       question.track === "ریاضی" &&
       question.subject === "حسابان" &&
-      question.chapter === "مثلثات"
+      question.chapter === "مثلثات" &&
+      question.id.startsWith("grade12-calculus-trig-")
     );
     expect(questions).toHaveLength(5);
     expect(new Set(questions.map((question) => question.id)).size).toBe(5);
@@ -833,6 +835,32 @@ describe("curriculum and assessment question bank", () => {
       question.sourceUrl === "https://dl.daneshchi.ir/file/chap-school/Hesaban-Riazi-12_Daneshchi.iR.pdf" &&
       question.sourceYear === "۱۴۰۵" &&
       question.reviewerNote?.includes("صفحه چاپی")
+    )).toBe(true);
+  });
+
+  it("includes five textbook-grounded Grade 12 geometry matrix questions", () => {
+    const questions = verifiedQuestions.filter((question) =>
+      question.grade === "دوازدهم" &&
+      question.track === "ریاضی" &&
+      question.subject === "هندسه" &&
+      question.chapter === "ماتریس و کاربردها" &&
+      question.id.startsWith("grade12-geometry-matrix-")
+    );
+    expect(questions).toHaveLength(5);
+    expect(new Set(questions.map((question) => question.id)).size).toBe(5);
+    expect(questions.every((question) =>
+      question.sourceStatus === "curriculum-verified" &&
+      question.sourceTitle?.includes("کد ۱۱۲۲۱۳") &&
+      question.sourceUrl === "https://dl.daneshchi.ir/file/chap-school/Hendese-Riazi-12_Daneshchi.iR.pdf" &&
+      question.sourceYear === "۱۴۰۵" &&
+      question.reviewerNote?.includes("صفحه چاپی")
+    )).toBe(true);
+    expect(questions.every((question) =>
+      question.options.length === 4 &&
+      Number.isInteger(question.correctIndex) &&
+      question.correctIndex >= 0 &&
+      question.correctIndex < 4 &&
+      question.explanation.trim().length > 0
     )).toBe(true);
   });
 
