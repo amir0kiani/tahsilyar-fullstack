@@ -89,6 +89,7 @@ describe("question provenance normalization", () => {
     expect(question.verificationStatus).toBe("verified");
     expect(question.sourceType).toBe("unknown");
     expect(isQuestionEligibleForBank(question)).toBe(false);
+    expect(isStudentQuestionVisible(question)).toBe(false);
   });
 
   it("prefers explicitly normalized fields over the legacy combined label", () => {
