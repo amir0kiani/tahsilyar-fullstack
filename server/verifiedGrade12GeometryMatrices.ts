@@ -33,7 +33,7 @@ export const verifiedGrade12GeometryMatrices: ExamQuestion[] = [
     options: ["۲×۲", "۳×۳", "۲×۳", "۳×۲"], correctIndex: 0,
     explanation: "تعداد ستون‌های A با تعداد سطرهای B برابر است؛ ضرب تعریف می‌شود و ماتریس حاصل به تعداد سطرهای A و ستون‌های B، یعنی ۲×۲، خواهد بود.",
     sourceStatus: "curriculum-verified", sourceTitle, sourceUrl, sourceYear: "۱۴۰۵",
-    verifiedAt, reviewerNote: "شرط تعریف و مرتبه حاصل‌ضرب مطابق درس اول فصل اول، صفحات چاپی ۱۷ و ۱۸ کتاب بررسی شد."
+    verifiedAt, reviewerNote: "شرط تعریف و مرتبه حاصل‌ضرب مطابق درس اول فصل اول، صفحه‌های چاپی ۱۷ و ۱۸ کتاب بررسی شد."
   },
   {
     id: "grade12-geometry-matrix-determinant-04",
@@ -53,6 +53,6 @@ export const verifiedGrade12GeometryMatrices: ExamQuestion[] = [
     options: ["[[۱، ۲]، [۲، ۴]]", "[[۱، ۰]، [۰، ۲]]", "[[۲، ۱]، [۱، ۲]]", "[[۳، ۰]، [۰، ۱]]"], correctIndex: 0,
     explanation: "دترمینان ماتریس گزینه اول برابر ۱×۴−۲×۲=۰ است؛ بنابراین وارون‌پذیر نیست. دترمینان سه گزینه دیگر ناصفر است.",
     sourceStatus: "curriculum-verified", sourceTitle, sourceUrl, sourceYear: "۱۴۰۵",
-    verifiedAt, reviewerNote: "ارتباط ناصفر بودن دترمینان با وارون‌پذیری مطابق درس دوم فصل اول، صفحات چاپی ۲۲ تا ۲۵ کتاب بررسی شد؛ هر چهار گزینه محاسبه شدند."
+    verifiedAt, reviewerNote: "ارتباط ناصفر بودن دترمینان با وارون‌پذیری مطابق درس دوم فصل اول، صفحه‌های چاپی ۲۲ تا ۲۵ کتاب بررسی شد؛ هر چهار گزینه محاسبه شدند."
   }
 ];
