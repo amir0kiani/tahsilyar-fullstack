@@ -134,7 +134,7 @@ export const verifiedUploadedMathPhysics: ExamQuestion[] = [
     chapter: "آشنایی با نظریه اعداد", topic: "باقی‌ماندهٔ تقسیم", difficulty: "متوسط",
     prompt: "باقی‌ماندهٔ تقسیم ۷۴ بر ۹ کدام است؟",
     options: ["۲", "۳", "۴", "۵"],
-    correctIndex: 1,
+    correctIndex: 0,
     explanation: "۷۴=۹×۸+۲؛ پس باقی‌مانده ۲ است.",
     sourceStatus: "sample-authored", sourceTitle: source12R, sourceQuestionNumber: "بخش ریاضیات گسسته، نظریه اعداد", verifiedAt,
     reviewerNote: "سؤال تألیفی مستقل؛ تمرین محاسباتی مستقل دربارهٔ باقی‌ماندهٔ تقسیم."
