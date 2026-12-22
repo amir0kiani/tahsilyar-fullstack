@@ -21,7 +21,6 @@ SET `sourceType` = CASE
   WHEN `sourceTitle` LIKE '%تألیفی%' OR `sourceTitle` LIKE '%تالیفی%' OR `reviewerNote` LIKE '%سؤال تألیفی%' THEN 'authored'
   WHEN `sourceTitle` LIKE '%فایل ارسالی کاربر%' THEN 'user_upload'
   WHEN `sourceUrl` LIKE '%chap.sch.ir%' OR `sourceUrl` LIKE '%daneshchi.ir%' OR `sourceUrl` LIKE '%roshd.ir%' THEN 'textbook'
-  WHEN `sourceUrl` IS NOT NULL AND `sourceUrl` <> '' THEN 'textbook'
   WHEN `sourceQuestionNumber` IS NOT NULL AND `sourceTitle` IS NOT NULL THEN 'user_upload'
   ELSE 'unknown'
 END;
