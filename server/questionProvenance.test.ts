@@ -83,6 +83,7 @@ describe("question provenance normalization", () => {
     const question = normalizeQuestionProvenance({
       sourceStatus: "reviewed",
       sourceTitle: "منبع نامشخص",
+      sourceUrl: "https://example.org/unclear-reference.pdf",
       reviewerNote: "بازبینی شده است.",
     });
     expect(question.verificationStatus).toBe("verified");
