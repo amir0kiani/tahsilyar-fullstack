@@ -57,6 +57,7 @@ describe("Grade 12 mathematics-track verified question bank gap fill", () => {
   });
 
   it("registers the batch exactly once in the consolidated question bank", () => {
+    const ids = new Set(verifiedGrade12MathTrackGapFill.map((q) => q.id));
     const registered = verifiedQuestions.filter((q) => ids.has(q.id));
     expect(registered).toHaveLength(55);
     expect(new Set(registered.map((q) => q.id)).size).toBe(55);
