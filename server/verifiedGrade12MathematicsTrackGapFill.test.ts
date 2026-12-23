@@ -39,7 +39,7 @@ describe("Grade 12 mathematics-track verified question bank gap fill", () => {
   it("does not repeat an existing Grade 12 math-track question prompt", () => {
     const newIds = new Set(verifiedGrade12MathTrackGapFill.map((q) => q.id));
     const normalize = (value: string) =>
-      value.toLocaleLowerCase("fa").replace(/[\\s\\p{P}\\p{S}]+/gu, "");
+      value.toLocaleLowerCase("fa").replace(/[\s\p{P}\p{S}]+/gu, "");
     const existingPrompts = new Set(
       verifiedQuestions
         .filter((q) =>
