@@ -16,7 +16,7 @@ function q(
     chapter, topic, difficulty, prompt, options, correctIndex, explanation,
     sourceStatus: "curriculum-verified", sourceTitle, sourceUrl, sourceYear: "۱۴۰۵–۱۴۰۶",
     verifiedAt,
-    reviewerNote: `سؤال تألیفی مستقل و مبتنی بر کتاب رسمی فیزیک (۳) تجربی، فصل ${chapter}، صفحه(های) ${pages}؛ پاسخ با محاسبه/استدلال مستقل بازبینی شده است و سؤال به آزمون رسمی نسبت داده نمی‌شود.`
+    reviewerNote: `سؤال تألیفی مستقل و مبتنی بر کتاب رسمی فیزیک (۳) تجربی، ${section} (${chapter})؛ پاسخ با محاسبه/استدلال مستقل بازبینی شده است و سؤال به آزمون رسمی نسبت داده نمی‌شود.`
   };
 }
 
