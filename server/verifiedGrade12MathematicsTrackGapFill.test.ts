@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { isGrade12AssessmentQuestionEligible } from "./grade12AssessmentEligibility";
+import { verifiedQuestions } from "./verifiedQuestionBank";
+import { verifiedGrade12MathTrackGapFill } from "./verifiedGrade12MathematicsTrackGapFill";
+
+const chapters: Record<string, string[]> = {
+  "حسابان": ["تابع", "مثلثات", "حدهای نامتناهی و حد در بی‌نهایت", "مشتق", "کاربردهای مشتق"],
+  "هندسه": ["ماتریس و کاربردها", "آشنایی با مقاطع مخروطی", "بردارها"],
+  "ریاضیات گسسته": ["آشنایی با نظریه اعداد", "گراف و مدل‌سازی", "ترکیبیات (شمارش)"]
+};
+
+describe("Grade 12 mathematics-track verified question bank gap fill", () => {
+  it("provides at least five eligible sourced questions in every chapter", () => {
+    expect(verifiedGrade12MathTrackGapFill).toHaveLength(55);
+    const ids = verifiedGrade12MathTrackGapFill.map((q) => q.id);
+    expect(new Set(ids).size).toBe(55);
+    for (const [subject, subjectChapters] of Object.entries(chapters)) {
+      for (const chapter of subjectChapters) {
+        const matching = verifiedGrade12MathTrackGapFill.filter(
+          (q) => q.subject === subject && q.chapter === chapter
+        );
+        expect(matching, subject + " / " + chapter).toHaveLength(5);
+        expect(matching.every((q) =>
+          q.grade === "دوازدهم" &&
+          q.track === "ریاضی" &&
+          q.sourceStatus === "curriculum-verified" &&
+          q.sourceUrl.startsWith("https://www.roshd.ir/") &&
+          q.options.length === 4 &&
+          q.correctIndex >= 0 &&
+          q.correctIndex < 4 &&
+          q.explanation.length > 10 &&
+          isGrade12AssessmentQuestionEligible(q)
+        )).toBe(true);
+      }
+    }
+  });
+
+  it("registers the batch exactly once in the consolidated question bank", () => {
+    const registered = verifiedQuestions.filter((q) =>
+      q.grade === "دوازدهم" &&
+      q.track === "ریاضی" &&
+      ["حسابان", "هندسه", "ریاضیات گسسته"].includes(q.subject)
+    );
+    expect(registered).toHaveLength(55);
+    expect(new Set(registered.map((q) => q.id)).size).toBe(55);
+  });
+});
