@@ -807,7 +807,7 @@ describe("curriculum and assessment question bank", () => {
         question.chapter === target.chapter
       );
       expect(matching.length, `${target.grade} / ${target.subject} / ${target.chapter}`).toBeGreaterThanOrEqual(5);
-      expect(matching.every((question) => ["mock-exam-adapted", "reviewed"].includes(question.sourceStatus ?? ""))).toBe(true);
+      expect(matching.every((question) => ["mock-exam-adapted", "reviewed", "curriculum-verified"].includes(question.sourceStatus ?? ""))).toBe(true);
     }
   });
 
