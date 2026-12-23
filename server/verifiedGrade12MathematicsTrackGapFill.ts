@@ -95,6 +95,7 @@ export const verifiedGrade12MathTrackGapFill: ExamQuestion[] = items.map((item) 
   const source = books[item.subject];
   return {
     ...item,
+    correctIndex: item.answer,
     grade: "دوازدهم",
     track: "ریاضی",
     sourceStatus: "curriculum-verified",
