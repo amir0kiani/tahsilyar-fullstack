@@ -24,8 +24,7 @@ describe("complete Grade 12 mathematics-track curriculum coverage", () => {
           q.grade === "دوازدهم" &&
           q.subject === book.subject &&
           questionMatchesBookTrack(q.track, book.track, book.subject, book.grade) &&
-          Boolean(q.sourceStatus) &&
-          !["sample-authored", "pending-review"].includes(q.sourceStatus ?? "") &&
+          ["reviewed", "official-exam", "official-exam-adapted", "mock-exam-adapted", "curriculum-verified"].includes(q.sourceStatus ?? "") &&
           Boolean(q.sourceTitle?.trim()) &&
           Boolean(q.sourceUrl?.trim() || q.sourceQuestionNumber?.trim())
         );
