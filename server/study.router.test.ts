@@ -16,6 +16,7 @@ const dbMocks = vi.hoisted(() => ({
   getStudentContextSnapshot: vi.fn(),
   getExamHistory: vi.fn(),
   saveExamAttempt: vi.fn(),
+  recordAIUsage: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("./_core/llm", () => ({ invokeLLM: invokeLLMMock }));
@@ -114,6 +115,8 @@ describe("study AI procedures", () => {
     dbMocks.getExamHistory.mockResolvedValue([]);
     dbMocks.saveExamAttempt.mockReset();
     dbMocks.saveExamAttempt.mockResolvedValue({ id: 1 });
+    dbMocks.recordAIUsage.mockReset();
+    dbMocks.recordAIUsage.mockResolvedValue(undefined);
   });
 
   it("rejects chat and plan generation for unauthenticated users", async () => {
@@ -138,6 +141,7 @@ describe("study AI procedures", () => {
     expect(request.messages[0].content).toContain("## اطلاعات تحصیلی ثبت‌شده");
     expect(dbMocks.getStudentContextSnapshot).toHaveBeenCalledWith(42);
     expect(dbMocks.addConversationMessage).toHaveBeenCalledTimes(2);
+    expect(dbMocks.recordAIUsage).toHaveBeenCalledWith(expect.objectContaining({ userId: 42, featureKey: "chat_message", model: "gemini-3-flash-preview", units: 1 }));
   });
 
   it("blocks Plus users when the monthly AI allowance is exhausted", async () => {
@@ -193,6 +197,7 @@ describe("study AI procedures", () => {
     expect(new Set(result.sessions.map((session) => session.day)).size).toBe(7);
     expect(dbMocks.createStudyPlan).toHaveBeenCalledOnce();
     expect(dbMocks.upsertStudentProfile).toHaveBeenCalledWith(expect.objectContaining({ userId: 42 }));
+    expect(dbMocks.recordAIUsage).toHaveBeenCalledWith(expect.objectContaining({ userId: 42, featureKey: "plan_generate", model: "gemini-3-flash-preview", units: 1 }));
     expect(invokeLLMMock.mock.calls[0][0].responseFormat).toBeDefined();
     expect(invokeLLMMock.mock.calls[0][0].messages[0].content).not.toContain("## اطلاعات تحصیلی ثبت‌شده");
     expect(invokeLLMMock.mock.calls[0][0].messages[1].content).toContain("پاسخ‌های فرم برنامه‌ریزی");
@@ -260,6 +265,7 @@ describe("study AI procedures", () => {
     expect(result.plan?.sessions.some((session) => session.day === "دوشنبه")).toBe(true);
     expect(dbMocks.createStudyPlan).toHaveBeenCalledOnce();
     expect(dbMocks.getStudyPlanById).toHaveBeenCalledWith(42, 99);
+    expect(dbMocks.recordAIUsage).toHaveBeenCalledWith(expect.objectContaining({ userId: 42, featureKey: "plan_update", model: "gemini-3-flash-preview", units: 1 }));
     expect(result.text).toContain("دوشنبه");
     expect(invokeLLMMock.mock.calls[0][0].messages[1].content).toContain("برنامهٔ قبلی");
   });

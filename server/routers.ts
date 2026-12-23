@@ -6,7 +6,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { TRPCError } from "@trpc/server";
-import { addConversationMessage, createStudyPlan, getLatestStudyPlan, getStudyPlanById, getOrCreateConversation, getRecentConversationMessages, getStudentProfile, getStudentContextSnapshot, setStudySessionCompleted, upsertStudentProfile, clearConversation, saveExamAttempt, getExamHistory, getAcademicMastery, getAssessmentCatalog, getAssessmentQuestions, getStudentLessonProgress, setStudentLessonProgress, getAdminOverview, getAdminUsers } from "./db";
+import { recordAIUsage, addConversationMessage, createStudyPlan, getLatestStudyPlan, getStudyPlanById, getOrCreateConversation, getRecentConversationMessages, getStudentProfile, getStudentContextSnapshot, setStudySessionCompleted, upsertStudentProfile, clearConversation, saveExamAttempt, getExamHistory, getAcademicMastery, getAssessmentCatalog, getAssessmentQuestions, getStudentLessonProgress, setStudentLessonProgress, getAdminOverview, getAdminUsers } from "./db";
 import { buildStudentContext } from "./aiContext";
 import { claimFreeDailyCredits, consumeQuotaForUser, getFreeDailyCreditStatus, refundQuotaForUser } from "./monetization";
 import { createZarinpalCheckout } from "./zarinpal";
@@ -206,9 +206,35 @@ async function loadStudentContext(
 }
 
 
-function logAIUsage(task: string, response: Awaited<ReturnType<typeof invokeLLM>>, contextChars: number) {
-  // Log aggregate provider usage only; never log prompts or student data.
-  console.info("[AI Usage]", JSON.stringify({ task, model: response.model, promptTokens: response.usage?.prompt_tokens ?? null, completionTokens: response.usage?.completion_tokens ?? null, totalTokens: response.usage?.total_tokens ?? null, contextChars }));
+async function logAIUsage(
+  userId: number,
+  featureKey: "chat_message" | "plan_update" | "plan_generate",
+  response: Awaited<ReturnType<typeof invokeLLM>>,
+  contextChars: number,
+) {
+  // Database logging is best-effort: observability must never break a student request.
+  const inputTokens = response.usage?.prompt_tokens ?? 0;
+  const outputTokens = response.usage?.completion_tokens ?? 0;
+  console.info("[AI Usage]", JSON.stringify({
+    featureKey,
+    model: response.model,
+    promptTokens: inputTokens,
+    completionTokens: outputTokens,
+    totalTokens: response.usage?.total_tokens ?? null,
+    contextChars,
+  }));
+  try {
+    await recordAIUsage({
+      userId,
+      featureKey,
+      model: response.model,
+      inputTokens,
+      outputTokens,
+      units: 1,
+    });
+  } catch (error) {
+    console.error("[AI Usage] Failed to persist aggregate usage:", error);
+  }
 }
 
 export const appRouter = router({
@@ -363,7 +389,7 @@ export const appRouter = router({
               responseFormat: { type: "json_schema", json_schema: { name: "updated_study_plan", strict: true, schema: planSchema } },
               maxTokens: 5000,
             });
-            logAIUsage("plan_update", planResponse, studentContext.contextChars);
+            await logAIUsage(ctx.user.id, "plan_update", planResponse, studentContext.contextChars);
             const raw = extractText(planResponse.choices[0]?.message.content);
             const normalizedRaw = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
             const parsed = JSON.parse(normalizedRaw);
@@ -425,7 +451,7 @@ export const appRouter = router({
             await refundQuotaForUser(ctx.user.id, "chat_message", quotaWasPaid);
             throw error;
           }
-          logAIUsage("chat", response, studentContext.contextChars);
+          await logAIUsage(ctx.user.id, "chat_message", response, studentContext.contextChars);
           const text = extractText(response.choices[0]?.message.content).trim();
           assistantText = text || "برای پاسخ دقیق، اطلاعات بیشتری از خودت ثبت کن.";
           responseModel = response.model;
@@ -480,7 +506,7 @@ export const appRouter = router({
           await refundQuotaForUser(ctx.user.id, "plan_generate", quota.paid);
           throw error;
         }
-        logAIUsage("plan_generate", response, studentContext.contextChars);
+        await logAIUsage(ctx.user.id, "plan_generate", response, studentContext.contextChars);
         const raw = extractText(response.choices[0]?.message.content);
         const normalizedRaw = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
         let plan: { title: string; summary: string; sessions: Array<{ subject: string; topic: string; day: string; start: string; end: string; duration: string; reason: string }>; focusTip: string };

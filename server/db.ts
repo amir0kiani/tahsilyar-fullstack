@@ -2,6 +2,7 @@ import { and, asc, desc, eq, like, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   academicGoals,
+  aiUsageLogs,
   examAttempts,
   curriculumChapters as curriculumChapterRows,
   examQuestions as examQuestionRows,
@@ -41,6 +42,46 @@ export async function getDb() {
   }
   return _db;
 }
+
+export type RecordAIUsageInput = {
+  userId: number;
+  featureKey: "chat_message" | "plan_generate" | "plan_update";
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  units?: number;
+};
+
+/**
+ * Persist aggregate provider usage only. Never store prompts, completions,
+ * student profile data, or other personally identifying content.
+ * The period key uses the same Tehran Jalali YYYY-MM convention as quotas.
+ */
+export async function recordAIUsage(input: RecordAIUsageInput) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+
+  const parts = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", {
+    timeZone: "Asia/Tehran",
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  const periodKey = `${values.year}-${values.month}`;
+  const safeInteger = (value: number) =>
+    Number.isFinite(value) ? Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.trunc(value))) : 0;
+
+  await db.insert(aiUsageLogs).values({
+    userId: input.userId,
+    featureKey: input.featureKey,
+    periodKey,
+    model: input.model.slice(0, 128),
+    inputTokens: safeInteger(input.inputTokens),
+    outputTokens: safeInteger(input.outputTokens),
+    units: safeInteger(input.units ?? 1),
+  });
+}
+
 
 export async function upsertUser(user: InsertUser): Promise<void> {
   if (!user.openId) throw new Error("User openId is required for upsert");
