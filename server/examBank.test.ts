@@ -6,6 +6,7 @@ import { verifiedGrade12MathScienceDini } from "./verifiedGrade12MathScienceDini
 import { verifiedGrade12MathScienceHoviat } from "./verifiedGrade12MathScienceHoviat";
 import { verifiedGrade12MathScienceArabic } from "./verifiedGrade12MathScienceArabic";
 import { verifiedGrade12PhysicsChapterFill } from "./verifiedGrade12PhysicsChapterFill";
+import { verifiedGrade12ExperimentalPhysicsGapFill } from "./verifiedGrade12ExperimentalPhysicsGapFill";
 import { verifiedGrade12HealthLessons2to8 } from "./verifiedGrade12HealthLessons2to8";
 import { verifiedGrade12HealthLesson1 } from "./verifiedGrade12HealthLesson1";
 import { verifiedGrade12BiologyChapter4 } from "./verifiedGrade12BiologyChapter4";
@@ -582,6 +583,23 @@ describe("curriculum and assessment question bank", () => {
       expect(questions.length).toBeGreaterThanOrEqual(5);
       expect(questions.every((question) => ["official-exam-adapted", "mock-exam-adapted", "reviewed", "curriculum-verified"].includes(question.sourceStatus ?? ""))).toBe(true);
     }
+  });
+
+  it("meets the five verified-question minimum in every Grade 12 experimental physics chapter", () => {
+    const chapters = ["حرکت بر خط راست", "دینامیک", "نوسان و موج", "آشنایی با فیزیک اتمی و هسته‌ای"];
+    for (const chapter of chapters) {
+      const questions = verifiedQuestions.filter((question) =>
+        question.grade === "دوازدهم" &&
+        question.track === "تجربی" &&
+        question.subject === "فیزیک" &&
+        question.chapter === chapter
+      );
+      expect(questions.length, chapter).toBeGreaterThanOrEqual(5);
+      expect(questions.every(isGrade12AssessmentQuestionEligible), chapter).toBe(true);
+    }
+    expect(new Set(verifiedGrade12ExperimentalPhysicsGapFill.map((question) => question.id)).size)
+      .toBe(verifiedGrade12ExperimentalPhysicsGapFill.length);
+    expect(verifiedGrade12ExperimentalPhysicsGapFill).toHaveLength(10);
   });
 
   it("links the new Grade 12 physics items to the official Sanjesh publication", () => {
