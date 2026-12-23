@@ -9,7 +9,7 @@ const sourceUrl = "https://www.roshd.ir/olum/Content/کتاب-فیزیک-۳-پا
 function q(
   id: string, chapter: string, topic: string, difficulty: string,
   prompt: string, options: string[], correctIndex: number, explanation: string,
-  pages: string
+  section: string
 ): ExamQuestion {
   return {
     id, grade: "دوازدهم", track: "تجربی", subject: "فیزیک",
@@ -38,7 +38,7 @@ export const verifiedGrade12ExperimentalPhysicsGapFill: ExamQuestion[] = [
   // Chapter 2 — دینامیک
   q("g12-exp-physics-dynamics-gap-01", "دینامیک", "قانون دوم نیوتون",
     "آسان", "نیروی خالص ۱۸ نیوتون به جسمی با جرم ۶ کیلوگرم وارد می‌شود. اندازه شتاب جسم چقدر است؟",
-    ["۲", "۳", "۶", "۱۰ متر بر مجذور ثانیه"], 1,
+    ["۲ متر بر مجذور ثانیه", "۳ متر بر مجذور ثانیه", "۶ متر بر مجذور ثانیه", "۱۰ متر بر مجذور ثانیه"], 1,
     "طبق قانون دوم نیوتون a=F/m؛ بنابراین ۱۸÷۶=۳ متر بر مجذور ثانیه.", "فصل ۲"),
   q("g12-exp-physics-dynamics-gap-02", "دینامیک", "نیروی عمودی سطح",
     "متوسط", "کتابی به جرم ۲ کیلوگرم روی سطح افقی ساکن است. با فرض g=۱۰ متر بر مجذور ثانیه، اندازه نیروی عمودی سطح بر کتاب چقدر است؟",
