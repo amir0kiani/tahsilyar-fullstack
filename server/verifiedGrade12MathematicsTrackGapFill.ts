@@ -91,11 +91,11 @@ const items: Item[] = [
   {id:"g12-math-discrete-comb-05",subject:"ریاضیات گسسته",chapter:"ترکیبیات (شمارش)",topic:"متمم در شمارش",prompt:"از ۶ عضو، چند زیرمجموعه دو عضوی می‌توان انتخاب کرد؟",options:["۱۲","۱۵","۲۰","۳۰"],answer:1,difficulty:"آسان",explanation:"تعداد زیرمجموعه‌های دو عضوی برابر C(۶،۲)=۱۵ است."}
 ];
 
-export const verifiedGrade12MathTrackGapFill: ExamQuestion[] = items.map((item) => {
+export const verifiedGrade12MathTrackGapFill: ExamQuestion[] = items.map(({ answer, ...item }) => {
   const source = books[item.subject];
   return {
     ...item,
-    correctIndex: item.answer,
+    correctIndex: answer,
     grade: "دوازدهم",
     track: "ریاضی",
     sourceStatus: "curriculum-verified",
