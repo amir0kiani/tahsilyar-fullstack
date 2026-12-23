@@ -50,17 +50,14 @@ describe("Grade 12 mathematics-track verified question bank gap fill", () => {
         )
         .map((q) => normalize(q.prompt))
     );
-    expect(verifiedGrade12MathTrackGapFill.every(
-      (q) => !existingPrompts.has(normalize(q.prompt))
-    )).toBe(true);
+    const duplicates = verifiedGrade12MathTrackGapFill
+      .filter((q) => existingPrompts.has(normalize(q.prompt)))
+      .map((q) => q.id + " :: " + q.prompt);
+    expect(duplicates).toEqual([]);
   });
 
   it("registers the batch exactly once in the consolidated question bank", () => {
-    const registered = verifiedQuestions.filter((q) =>
-      q.grade === "دوازدهم" &&
-      q.track === "ریاضی" &&
-      ["حسابان", "هندسه", "ریاضیات گسسته"].includes(q.subject)
-    );
+    const registered = verifiedQuestions.filter((q) => ids.has(q.id));
     expect(registered).toHaveLength(55);
     expect(new Set(registered.map((q) => q.id)).size).toBe(55);
   });
