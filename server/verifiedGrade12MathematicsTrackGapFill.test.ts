@@ -35,6 +35,26 @@ describe("Grade 12 mathematics-track verified question bank gap fill", () => {
     }
   });
 
+
+  it("does not repeat an existing Grade 12 math-track question prompt", () => {
+    const newIds = new Set(verifiedGrade12MathTrackGapFill.map((q) => q.id));
+    const normalize = (value: string) =>
+      value.toLocaleLowerCase("fa").replace(/[\\s\\p{P}\\p{S}]+/gu, "");
+    const existingPrompts = new Set(
+      verifiedQuestions
+        .filter((q) =>
+          q.grade === "دوازدهم" &&
+          q.track === "ریاضی" &&
+          ["حسابان", "هندسه", "ریاضیات گسسته"].includes(q.subject) &&
+          !newIds.has(q.id)
+        )
+        .map((q) => normalize(q.prompt))
+    );
+    expect(verifiedGrade12MathTrackGapFill.every(
+      (q) => !existingPrompts.has(normalize(q.prompt))
+    )).toBe(true);
+  });
+
   it("registers the batch exactly once in the consolidated question bank", () => {
     const registered = verifiedQuestions.filter((q) =>
       q.grade === "دوازدهم" &&
