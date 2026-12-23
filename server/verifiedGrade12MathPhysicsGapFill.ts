@@ -34,9 +34,9 @@ const items: Item[] = [
   {id:"g12-math-physics-nuclear-gap-04",chapter:"آشنایی با فیزیک هسته‌ای",topic:"واپاشی پرتوزا",difficulty:"متوسط",prompt:"در واپاشی بتای منفی یک هسته، درون هسته کدام تبدیل رخ می‌دهد؟",options:["پروتون به نوترون تبدیل می‌شود","نوترون به پروتون تبدیل می‌شود","عدد جرمی یک واحد افزایش می‌یابد","هسته یک ذره آلفا گسیل می‌کند"],answer:1,explanation:"در واپاشی بتای منفی، یک نوترون به پروتون تبدیل می‌شود و الکترون و پادنوترینو گسیل می‌شوند؛ عدد جرمی ثابت و عدد اتمی یک واحد بیشتر می‌شود."}
 ];
 
-export const verifiedGrade12MathPhysicsGapFill: ExamQuestion[] = items.map((item) => ({
+export const verifiedGrade12MathPhysicsGapFill: ExamQuestion[] = items.map(({ answer, ...item }) => ({
   ...item,
-  correctIndex: item.answer,
+  correctIndex: answer,
   grade: "دوازدهم",
   track: "ریاضی",
   subject: "فیزیک",
