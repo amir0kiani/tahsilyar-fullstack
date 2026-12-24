@@ -7,4 +7,8 @@ export const ENV = {
   isProduction: process.env.NODE_ENV === "production",
   forgeApiUrl: process.env.BUILT_IN_FORGE_API_URL ?? "",
   forgeApiKey: process.env.BUILT_IN_FORGE_API_KEY ?? "",
+  aiProvider: (process.env.AI_PROVIDER ?? "forge").trim().toLowerCase(),
+  gapgptApiUrl: process.env.GAPGPT_API_BASE_URL ?? "https://api.gapgpt.ir/v1",
+  gapgptApiKey: process.env.GAPGPT_API_KEY ?? "",
+  gapgptModel: process.env.GAPGPT_MODEL ?? "gpt-6-luna",
 };
