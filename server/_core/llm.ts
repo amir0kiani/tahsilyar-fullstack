@@ -225,9 +225,10 @@ const resolveBaseUrl = () => {
   if (ENV.aiProvider !== "forge") {
     throw new Error(`Unsupported AI_PROVIDER: ${ENV.aiProvider}`);
   }
-  return (ENV.forgeApiUrl && ENV.forgeApiUrl.trim().length > 0
+  const forgeBase = (ENV.forgeApiUrl && ENV.forgeApiUrl.trim().length > 0
     ? ENV.forgeApiUrl.replace(/\/+$/, "")
     : "https://forge.manus.im").replace(/\/+$/, "");
+  return forgeBase.endsWith("/v1") ? forgeBase : `${forgeBase}/v1`;
 };
 
 const resolveApiUrl = () => `${resolveBaseUrl()}/chat/completions`;
@@ -331,6 +332,11 @@ const fetchWithBackoff = async (
     try {
       const response = await fetch(url, init);
       if (response.ok || attempt === RETRY_MAX_RETRIES) {
+        return response;
+      }
+      // Authentication, permission, missing-route, and validation errors are
+      // not transient. Avoid repeating requests that cannot succeed on retry.
+      if (![408, 409, 425, 429].includes(response.status) && response.status < 500) {
         return response;
       }
 
