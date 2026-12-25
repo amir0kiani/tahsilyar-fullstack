@@ -140,7 +140,6 @@ export const examQuestions = mysqlTable("exam_questions", {
   /** @deprecated Legacy combined source/review label; retained during migration. */
   sourceStatus: varchar("sourceStatus", { length: 32 }).default("sample-authored").notNull(),
   verificationStatus: varchar("verificationStatus", { length: 24 }).default("pending_review").notNull(),
-  sourceType: varchar("sourceType", { length: 32 }).default("unknown").notNull(),
   sourceTitle: varchar("sourceTitle", { length: 255 }),
   sourceUrl: text("sourceUrl"),
   sourceYear: varchar("sourceYear", { length: 16 }),
