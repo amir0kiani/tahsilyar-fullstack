@@ -487,7 +487,7 @@ describe("curriculum and assessment question bank", () => {
       ...Array.from({ length: 5 }, (_, index) => ({
         track: "انسانی", grade: "یازدهم", subject: "ریاضی و آمار",
         chapter: "گزاره‌ها و ترکیب گزاره‌ها", sourceStatus: "reviewed",
-        verificationStatus: "verified", sourceType: "textbook",
+        verificationStatus: "verified",
         sourceTitle: "کتاب ریاضی و آمار یازدهم", sourceUrl: "https://example.edu/math-statistics.pdf",
         reviewerNote: "محتوا با متن کتاب بررسی شد.",
       })),
@@ -2588,7 +2588,7 @@ describe("curriculum and assessment question bank", () => {
     expect(canonicalizeGrade11AssessmentChapter("انسانی","دین و زندگی","پیشوای اسوه")).toBe(canonicalizeGrade11AssessmentChapter("تجربی","دین و زندگی","پیشوایان اسوه"));
   });
   it("exposes one shared Dini lesson question set in all three track-specific catalogs", () => {
-    const rows=[{track:"عمومی",grade:"یازدهم",subject:"دین و زندگی",chapter:"هدایت الهی",sourceStatus:"reviewed",verificationStatus:"verified" as const,sourceType:"textbook" as const,sourceTitle:"کتاب دین و زندگی یازدهم",sourceUrl:"https://example.edu/dini.pdf",reviewerNote:"محتوا با متن کتاب بررسی شد."}];
+    const rows=[{track:"عمومی",grade:"یازدهم",subject:"دین و زندگی",chapter:"هدایت الهی",sourceStatus:"reviewed",verificationStatus:"verified" as const,sourceTitle:"کتاب دین و زندگی یازدهم",sourceUrl:"https://example.edu/dini.pdf",reviewerNote:"محتوا با متن کتاب بررسی شد."}];
     const catalog=buildGradeSpecificCatalog(rows);
     for(const track of ["انسانی","ریاضی","تجربی"]) {
       const book=catalog.find(b=>b.grade==="یازدهم"&&b.track===track&&b.subject==="دین و زندگی");
