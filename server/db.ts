@@ -310,8 +310,7 @@ async function ensureAssessmentBankSeeded(db: NonNullable<Awaited<ReturnType<typ
           ...question,
           sourceStatus: question.sourceStatus ?? "sample-authored",
           verificationStatus: question.verificationStatus,
-          sourceType: question.sourceType,
-          isActive: question.verificationStatus === "pending_review" && question.sourceType !== "authored" ? 0 : 1,
+          isActive: question.verificationStatus === "pending_review" && question.sourceStatus !== "sample-authored" ? 0 : 1,
         })));
       }
       const chapterKeys = new Set(existingChapterRows.map((row) => [row.track, row.grade, row.subject, row.chapter].join("::")));
@@ -496,7 +495,7 @@ export async function getAssessmentCatalog() {
     const questionRows = await db.select({
       track: examQuestionRows.track, grade: examQuestionRows.grade, subject: examQuestionRows.subject,
       chapter: examQuestionRows.chapter, sourceStatus: examQuestionRows.sourceStatus,
-      verificationStatus: examQuestionRows.verificationStatus, sourceType: examQuestionRows.sourceType,
+      verificationStatus: examQuestionRows.verificationStatus,
       sourceTitle: examQuestionRows.sourceTitle, sourceUrl: examQuestionRows.sourceUrl,
       sourceQuestionNumber: examQuestionRows.sourceQuestionNumber, verifiedAt: examQuestionRows.verifiedAt,
       reviewerNote: examQuestionRows.reviewerNote,
