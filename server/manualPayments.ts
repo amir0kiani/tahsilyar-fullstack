@@ -130,31 +130,34 @@ export async function saveAdminManualPaymentSettings(input: {
   }
   if (input.isEnabled) assertPaymentInfrastructureReady();
 
-  const [existing] = await db.select().from(paymentSettings).where(eq(paymentSettings.id, 1)).limit(1);
-  let encryptedCard = existing?.cardNumberEncrypted ?? "";
-  let last4 = existing?.cardNumberLast4 ?? "";
-  let keyVersion = existing?.encryptionKeyVersion ?? 1;
-
-  if (input.cardNumber?.trim()) {
-    if (!ENV.paymentCardEncryptionKeyV1) {
-      throw new Error("کلید رمزنگاری کارت هنوز در تنظیمات امن سرور ثبت نشده است.");
-    }
-    const encrypted = encryptPaymentCardNumber(input.cardNumber, ENV.paymentCardEncryptionKeyV1);
-    encryptedCard = encrypted.ciphertext;
-    last4 = encrypted.last4;
-    keyVersion = encrypted.keyVersion;
-  } else if (!encryptedCard) {
-    throw new Error("برای ثبت تنظیمات پرداخت، شماره کارت لازم است.");
-  }
-
-  if (input.isEnabled) {
-    decryptPaymentCardNumber(encryptedCard, ENV.paymentCardEncryptionKeyV1, keyVersion);
-  }
-
   const now = new Date();
   await db.transaction(async (tx) => {
+    // Read the singleton row under the same lock used for the write. Reading it
+    // before the transaction could let concurrent admin saves overwrite a
+    // newer card number or account-holder setting with stale values.
     const [locked] = await tx.select().from(paymentSettings)
       .where(eq(paymentSettings.id, 1)).limit(1).for("update");
+
+    let encryptedCard = locked?.cardNumberEncrypted ?? "";
+    let last4 = locked?.cardNumberLast4 ?? "";
+    let keyVersion = locked?.encryptionKeyVersion ?? 1;
+
+    if (input.cardNumber?.trim()) {
+      if (!ENV.paymentCardEncryptionKeyV1) {
+        throw new Error("کلید رمزنگاری کارت هنوز در تنظیمات امن سرور ثبت نشده است.");
+      }
+      const encrypted = encryptPaymentCardNumber(input.cardNumber, ENV.paymentCardEncryptionKeyV1);
+      encryptedCard = encrypted.ciphertext;
+      last4 = encrypted.last4;
+      keyVersion = encrypted.keyVersion;
+    } else if (!encryptedCard) {
+      throw new Error("برای ثبت تنظیمات پرداخت، شماره کارت لازم است.");
+    }
+
+    if (input.isEnabled) {
+      decryptPaymentCardNumber(encryptedCard, ENV.paymentCardEncryptionKeyV1, keyVersion);
+    }
+
     const before = locked ? {
       accountHolderName: locked.accountHolderName,
       cardNumberLast4: locked.cardNumberLast4,
