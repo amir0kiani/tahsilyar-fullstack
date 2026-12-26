@@ -198,7 +198,7 @@ export async function releaseAICreditReservation(operationKey: string, failureCo
     const [day] = await tx.select().from(freeActiveDays).where(eq(freeActiveDays.walletId, wallet.id)).limit(1).for("update");
     if (day?.status === "reserved") {
       const [other] = await tx.select({ id: creditOperations.id }).from(creditOperations)
-        .where(and(eq(creditOperations.walletId, wallet.id), sql`\${creditOperations.status} IN ('reserved','unknown')`)).limit(1);
+        .where(and(eq(creditOperations.walletId, wallet.id), sql`${creditOperations.status} IN ('reserved','unknown')`)).limit(1);
       if (!other) {
         await tx.update(freeActiveDays).set({ status: "released", walletId: null }).where(eq(freeActiveDays.id, day.id));
         await tx.update(creditWallets).set({ status: "closed", balanceCredits: 0 }).where(eq(creditWallets.id, wallet.id));
