@@ -1,11 +1,11 @@
-import { and, desc, eq, gt } from "drizzle-orm";
+import { and, asc, eq, gt } from "drizzle-orm";
 import type { Express, Request, Response } from "express";
 import {
-  freeDailyCycles,
   payments,
   paymentWebhookEvents,
   subscriptionPlans,
-  userSubscriptions,
+  creditEntitlements,
+  creditWallets,
 } from "../drizzle/schema";
 import { getDb } from "./db";
 
@@ -169,60 +169,43 @@ export function registerZarinpalRoutes(app: Express) {
           .where(eq(subscriptionPlans.id, lockedPayment.planId)).limit(1);
         if (!plan || plan.durationMonths < 1) throw new Error("Paid subscription plan is invalid");
 
-        const [activeSubscription] = await tx.select().from(userSubscriptions)
+        const [activeEntitlement] = await tx.select().from(creditEntitlements)
           .where(and(
-            eq(userSubscriptions.userId, lockedPayment.userId),
-            eq(userSubscriptions.status, "active"),
-            gt(userSubscriptions.endsAt, now),
-          )).orderBy(desc(userSubscriptions.endsAt)).limit(1).for("update");
-
-        const startsAt = activeSubscription?.startsAt ?? now;
-        const extensionBase = activeSubscription?.endsAt && activeSubscription.endsAt > now
-          ? activeSubscription.endsAt
-          : now;
-        const endsAt = addCalendarMonths(extensionBase, plan.durationMonths);
-        let subscriptionId: number;
-
-        if (activeSubscription) {
-          subscriptionId = activeSubscription.id;
-          await tx.update(userSubscriptions).set({
-            planId: plan.id,
-            status: "active",
-            startsAt,
-            endsAt,
-            updatedAt: now,
-          }).where(eq(userSubscriptions.id, activeSubscription.id));
-        } else {
-          const [created] = await tx.insert(userSubscriptions).values({
-            userId: lockedPayment.userId,
-            planId: plan.id,
-            status: "active",
-            startsAt: now,
-            endsAt,
-          });
-          subscriptionId = Number(created.insertId);
-        }
+            eq(creditEntitlements.userId, lockedPayment.userId),
+            eq(creditEntitlements.status, "active"),
+            gt(creditEntitlements.endsAt, now),
+          )).orderBy(asc(creditEntitlements.createdAt)).limit(1).for("update");
+        const grantedCredits = plan.code === "plus_monthly" ? 1_500_000 : 4_500_000;
+        const startsAt = activeEntitlement ? null : now;
+        const endsAt = activeEntitlement ? null : addCalendarMonths(now, plan.durationMonths);
+        const [createdEntitlement] = await tx.insert(creditEntitlements).values({
+          userId: lockedPayment.userId,
+          planCode: plan.code,
+          status: activeEntitlement ? "queued" : "active",
+          durationMonths: plan.durationMonths,
+          grantedCredits,
+          startsAt,
+          endsAt,
+          paymentId: lockedPayment.id,
+        });
+        const entitlementId = Number(createdEntitlement.insertId);
+        await tx.insert(creditWallets).values({
+          userId: lockedPayment.userId,
+          entitlementId,
+          walletType: "plus",
+          balanceCredits: grantedCredits,
+          reservedCredits: 0,
+          status: "active",
+        });
 
         await tx.update(payments).set({
           status: "succeeded",
-          subscriptionId,
+          subscriptionId: null,
           refId: String(refId),
           verifiedAt: now,
-          callbackPayload: { authority, status, verifyCode, refId: String(refId) },
+          callbackPayload: { authority, status, verifyCode, refId: String(refId), entitlementId },
           failureReason: null,
         }).where(eq(payments.id, lockedPayment.id));
-
-        const jalaliParts = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", {
-          timeZone: "Asia/Tehran", year: "numeric", month: "2-digit",
-        }).formatToParts(now);
-        const values = Object.fromEntries(jalaliParts.map((part) => [part.type, part.value]));
-        const periodKey = `${values.year}-${values.month}`;
-        await tx.update(freeDailyCycles).set({ status: "upgraded", upgradedAt: now })
-          .where(and(
-            eq(freeDailyCycles.userId, lockedPayment.userId),
-            eq(freeDailyCycles.periodKey, periodKey),
-            eq(freeDailyCycles.status, "active"),
-          ));
 
         await tx.insert(paymentWebhookEvents).values({
           provider: "zarinpal",
