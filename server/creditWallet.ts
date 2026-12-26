@@ -46,8 +46,10 @@ async function ensureFreeCycle(tx: any, userId: number, now: Date) {
   let startsAt = existing ? existing.endsAt : user.createdAt;
   let endsAt = addDays(startsAt, FREE_CYCLE_DAYS);
   while (endsAt <= now) { startsAt = endsAt; endsAt = addDays(startsAt, FREE_CYCLE_DAYS); }
-  const [inserted] = await tx.insert(freeCreditCycles).values({ userId, startsAt, endsAt, activeDaysUsed: 0 });
-  const [cycle] = await tx.select().from(freeCreditCycles).where(eq(freeCreditCycles.id, Number(inserted.insertId))).limit(1);
+  await tx.insert(freeCreditCycles).values({ userId, startsAt, endsAt, activeDaysUsed: 0 })
+    .onDuplicateKeyUpdate({ set: { userId } });
+  const [cycle] = await tx.select().from(freeCreditCycles)
+    .where(and(eq(freeCreditCycles.userId, userId), eq(freeCreditCycles.startsAt, startsAt))).limit(1).for("update");
   return cycle;
 }
 
