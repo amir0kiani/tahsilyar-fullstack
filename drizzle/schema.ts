@@ -399,3 +399,28 @@ export const creditLedger = mysqlTable("credit_ledger", {
 }, (table) => ({
   walletCreatedIdx: index("credit_ledger_wallet_created_idx").on(table.walletId, table.createdAt),
 }));
+
+
+export const freeCreditCycles = mysqlTable("free_credit_cycles", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().unique(),
+  startsAt: timestamp("startsAt").notNull(),
+  endsAt: timestamp("endsAt").notNull(),
+  activeDaysUsed: int("activeDaysUsed").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const freeActiveDays = mysqlTable("free_active_days", {
+  id: int("id").autoincrement().primaryKey(),
+  cycleId: int("cycleId").notNull(),
+  userId: int("userId").notNull(),
+  dayKey: varchar("dayKey", { length: 10 }).notNull(),
+  walletId: int("walletId"),
+  status: mysqlEnum("status", ["reserved", "active", "released"]).default("reserved").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => ({
+  userDayUnique: uniqueIndex("free_active_days_user_day_unique").on(table.userId, table.dayKey),
+  cycleIdx: index("free_active_days_cycle_idx").on(table.cycleId, table.status),
+}));
