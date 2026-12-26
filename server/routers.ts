@@ -303,7 +303,7 @@ export const appRouter = router({
       requestId: z.number().int().positive(),
     })).query(async ({ input }) => {
       try {
-        return { url: await getAdminManualPaymentReceiptUrl(input.requestId) };
+        return { url: await getAdminManualPaymentReceiptUrl(input.requestId, ctx.user.id) };
       } catch {
         throw new TRPCError({ code: "NOT_FOUND", message: "رسید این سفارش در دسترس نیست." });
       }
