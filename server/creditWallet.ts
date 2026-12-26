@@ -113,7 +113,7 @@ export async function reserveAICredits(args: {
     }
 
     if (!wallet || wallet.status !== "active") throw new Error("No active AI credit wallet");
-    const available = wallet.balanceCredits - wallet.reservedCredits;
+    const available = wallet.balanceCredits;
     if (available < reserve) throw new Error("INSUFFICIENT_AI_CREDITS");
 
     await tx.update(creditWallets).set({
@@ -224,7 +224,7 @@ export async function getWeightedCreditStatus(userId: number, now = new Date()) 
     planCode: plus?.entitlement.planCode ?? null,
     balanceCredits: wallet?.balanceCredits ?? 0,
     reservedCredits: wallet?.reservedCredits ?? 0,
-    availableCredits: Math.max(0, (wallet?.balanceCredits ?? 0) - (wallet?.reservedCredits ?? 0)),
+    availableCredits: Math.max(0, wallet?.balanceCredits ?? 0),
     freeActiveDaysUsed: cycle?.activeDaysUsed ?? 0,
     freeActiveDaysRemaining: cycle ? Math.max(0, FREE_ACTIVE_DAYS - cycle.activeDaysUsed) : FREE_ACTIVE_DAYS,
     freeCycleEndsAt: cycle?.endsAt ?? null,
