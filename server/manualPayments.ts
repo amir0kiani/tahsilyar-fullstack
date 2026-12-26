@@ -452,8 +452,8 @@ export async function rejectManualPayment(requestId: number, adminUserId: number
     const [joined] = await tx.select({
       payment: payments,
       request: manualPaymentRequests,
-    }).from(manualPaymentRequests)
-      .innerJoin(payments, eq(payments.id, manualPaymentRequests.paymentId))
+    }).from(payments)
+      .innerJoin(manualPaymentRequests, eq(manualPaymentRequests.paymentId, payments.id))
       .where(eq(manualPaymentRequests.id, requestId)).limit(1).for("update");
     if (!joined) throw new Error("سفارش پرداخت پیدا نشد.");
     const { payment, request } = joined;
@@ -541,13 +541,13 @@ export async function submitManualPaymentReceipt(input: {
   });
   try {
     await db.transaction(async (tx) => {
+      const [payment] = await tx.select().from(payments)
+        .where(eq(payments.id, request.paymentId)).limit(1).for("update");
       const [locked] = await tx.select().from(manualPaymentRequests)
         .where(eq(manualPaymentRequests.id, request.id)).limit(1).for("update");
       if (!locked || locked.userId !== input.userId || locked.status !== "awaiting_transfer") {
         throw new Error("این سفارش قبلاً ثبت یا بررسی شده است.");
       }
-      const [payment] = await tx.select().from(payments)
-        .where(eq(payments.id, locked.paymentId)).limit(1).for("update");
       if (!payment || payment.provider !== "manual_transfer" || payment.status !== "pending" ||
         payment.userId !== input.userId || payment.amountRials !== locked.amountRials) {
         throw new Error("وضعیت سفارش با اطلاعات پرداخت مطابقت ندارد.");
