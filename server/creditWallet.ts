@@ -87,6 +87,9 @@ export async function reserveAICredits(args: {
         day = { ...day, status: "reserved", walletId: null };
       }
       if (!day) {
+        const [dayCount] = await tx.select({ count: sql<number>`count(*)` }).from(freeActiveDays)
+          .where(and(eq(freeActiveDays.cycleId, cycle.id), sql`${freeActiveDays.status} IN ('reserved','active')`));
+        if (Number(dayCount?.count ?? 0) >= FREE_ACTIVE_DAYS) throw new Error("FREE_ACTIVE_DAYS_EXHAUSTED");
         const [createdDay] = await tx.insert(freeActiveDays).values({
           cycleId: cycle.id, userId: args.userId, dayKey, status: "reserved",
         });
@@ -207,6 +210,7 @@ export async function releaseAICreditReservation(operationKey: string, failureCo
 export async function getWeightedCreditStatus(userId: number, now = new Date()) {
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
+  await advanceCreditEntitlements(userId, now);
   const [plus] = await db.select({ wallet: creditWallets, entitlement: creditEntitlements })
     .from(creditWallets).innerJoin(creditEntitlements, eq(creditEntitlements.id, creditWallets.entitlementId))
     .where(and(eq(creditWallets.userId, userId), eq(creditWallets.walletType, "plus"),
