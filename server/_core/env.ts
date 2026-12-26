@@ -13,4 +13,5 @@ export const ENV = {
   paymentReceiptS3Endpoint: process.env.PAYMENT_RECEIPT_S3_ENDPOINT ?? "",
   paymentReceiptS3AccessKeyId: process.env.PAYMENT_RECEIPT_S3_ACCESS_KEY_ID ?? "",
   paymentReceiptS3SecretAccessKey: process.env.PAYMENT_RECEIPT_S3_SECRET_ACCESS_KEY ?? "",
+  paymentReceiptStoragePrivateConfirmed: process.env.PAYMENT_RECEIPT_STORAGE_PRIVATE_CONFIRMED === "true",
 };
