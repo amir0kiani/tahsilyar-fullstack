@@ -326,3 +326,76 @@ export const aiUsageDaily = mysqlTable("ai_usage_daily", {
   userFeatureDateUnique: uniqueIndex("ai_usage_daily_user_feature_date_unique").on(table.userId, table.featureKey, table.usageDate),
   dateIdx: index("ai_usage_daily_date_idx").on(table.usageDate),
 }));
+
+
+// Weighted AI credit wallet v2. Legacy monetization tables remain read-only for history.
+export const creditEntitlements = mysqlTable("credit_entitlements", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  planCode: varchar("planCode", { length: 32 }).notNull(),
+  status: mysqlEnum("status", ["queued", "active", "expired", "cancelled"]).default("queued").notNull(),
+  durationMonths: int("durationMonths").notNull(),
+  grantedCredits: int("grantedCredits").notNull(),
+  startsAt: timestamp("startsAt"),
+  endsAt: timestamp("endsAt"),
+  paymentId: int("paymentId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => ({
+  userStatusIdx: index("credit_entitlements_user_status_idx").on(table.userId, table.status),
+  userQueueIdx: index("credit_entitlements_user_queue_idx").on(table.userId, table.createdAt),
+  paymentIdx: uniqueIndex("credit_entitlements_payment_unique").on(table.paymentId),
+}));
+
+export const creditWallets = mysqlTable("credit_wallets", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  entitlementId: int("entitlementId"),
+  walletType: mysqlEnum("walletType", ["free", "plus"]).notNull(),
+  cycleStartedAt: timestamp("cycleStartedAt"),
+  cycleEndsAt: timestamp("cycleEndsAt"),
+  balanceCredits: int("balanceCredits").default(0).notNull(),
+  reservedCredits: int("reservedCredits").default(0).notNull(),
+  activeDaysUsed: int("activeDaysUsed").default(0).notNull(),
+  status: mysqlEnum("status", ["active", "expired", "closed"]).default("active").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => ({
+  entitlementUnique: uniqueIndex("credit_wallets_entitlement_unique").on(table.entitlementId),
+  userTypeIdx: index("credit_wallets_user_type_idx").on(table.userId, table.walletType, table.status),
+}));
+
+export const creditOperations = mysqlTable("credit_operations", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  walletId: int("walletId").notNull(),
+  operationKey: varchar("operationKey", { length: 96 }).notNull().unique(),
+  featureKey: varchar("featureKey", { length: 80 }).notNull(),
+  status: mysqlEnum("status", ["reserved", "succeeded", "failed", "unknown"]).default("reserved").notNull(),
+  reservedCredits: int("reservedCredits").notNull(),
+  inputTokens: int("inputTokens").default(0).notNull(),
+  outputTokens: int("outputTokens").default(0).notNull(),
+  actualCredits: int("actualCredits").default(0).notNull(),
+  model: varchar("model", { length: 128 }),
+  failureCode: varchar("failureCode", { length: 64 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  settledAt: timestamp("settledAt"),
+}, (table) => ({
+  userCreatedIdx: index("credit_operations_user_created_idx").on(table.userId, table.createdAt),
+  walletStatusIdx: index("credit_operations_wallet_status_idx").on(table.walletId, table.status),
+}));
+
+export const creditLedger = mysqlTable("credit_ledger", {
+  id: int("id").autoincrement().primaryKey(),
+  walletId: int("walletId").notNull(),
+  operationId: int("operationId"),
+  eventKey: varchar("eventKey", { length: 128 }).notNull().unique(),
+  eventType: varchar("eventType", { length: 32 }).notNull(),
+  deltaBalance: int("deltaBalance").default(0).notNull(),
+  deltaReserved: int("deltaReserved").default(0).notNull(),
+  balanceAfter: int("balanceAfter").notNull(),
+  reservedAfter: int("reservedAfter").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => ({
+  walletCreatedIdx: index("credit_ledger_wallet_created_idx").on(table.walletId, table.createdAt),
+}));
