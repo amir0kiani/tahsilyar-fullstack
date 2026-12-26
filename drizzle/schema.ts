@@ -233,7 +233,8 @@ export const payments = mysqlTable("payments", {
 
 // Manual bank-transfer checkout. Card data is stored encrypted; never persist PAN in plaintext.
 export const paymentSettings = mysqlTable("payment_settings", {
-  id: int("id").autoincrement().primaryKey(),
+  // Singleton row: id is always 1; this prevents multiple competing receiving accounts.
+  id: int("id").primaryKey(),
   accountHolderName: varchar("accountHolderName", { length: 160 }).notNull(),
   cardNumberEncrypted: text("cardNumberEncrypted").notNull(),
   cardNumberLast4: varchar("cardNumberLast4", { length: 4 }).notNull(),
