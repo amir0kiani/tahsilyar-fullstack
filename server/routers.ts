@@ -15,7 +15,7 @@ import { getWeightedCreditStatus, reserveAICredits, settleAICredits, releaseAICr
 
 async function invokeMeteredLLM(userId: number, featureKey: MeteredFeature, params: Parameters<typeof invokeLLM>[0]) {
   const serializedMessages = JSON.stringify(params.messages ?? []);
-  const estimatedInputTokens = Math.max(1, Math.ceil(serializedMessages.length / 3.2));
+  const estimatedInputTokens = Math.max(1, Math.ceil(serializedMessages.length / 2.5));
   const maxOutputTokens = params.maxTokens ?? params.max_tokens ?? 4096;
   let reservation: Awaited<ReturnType<typeof reserveAICredits>>;
   try {
