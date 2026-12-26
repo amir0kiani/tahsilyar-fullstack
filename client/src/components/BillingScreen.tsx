@@ -22,6 +22,7 @@ function formatDate(value: Date | string | null | undefined) {
 }
 
 export default function BillingScreen() {
+  const creditStatus = trpc.billing.creditStatus.useQuery(undefined, { retry: false, refetchOnWindowFocus: false });
   const checkout = trpc.billing.manualCheckoutInfo.useQuery(undefined, {
     retry: false,
     refetchOnWindowFocus: false,
@@ -47,7 +48,7 @@ export default function BillingScreen() {
   const paymentDetails = checkout.data?.paymentDetails;
 
   const refresh = async () => {
-    await Promise.all([checkout.refetch(), orders.refetch(), utils.billing.creditStatus.invalidate()]);
+    await Promise.all([checkout.refetch(), orders.refetch(), creditStatus.refetch(), utils.billing.creditStatus.invalidate()]);
   };
 
   const copyText = async (value: string) => {
@@ -140,6 +141,20 @@ export default function BillingScreen() {
         <div className="billing-checkout-actions"><span className="billing-secure-note"><ShieldCheck size={17}/> بررسی دستی پرداخت</span></div>
       </section>
 
+      <section className="billing-checkout-card">
+        <div className="billing-checkout-copy"><span className="billing-eyebrow">{creditStatus.data?.isPlus ? "اشتراک پلاس" : "نسخه رایگان"}</span>
+          <h2>{creditStatus.data?.isPlus ? "وضعیت اشتراک فعال" : "کیف اعتبار رایگان"}</h2>
+          <p>{creditStatus.isLoading ? "در حال دریافت موجودی…" : `${(creditStatus.data?.availableCredits ?? 0).toLocaleString("fa-IR")} واحد اعتبار وزنی قابل استفاده`}</p>
+          <div className="plus-quota-list">
+            <span>اعتبار رزروشده: {(creditStatus.data?.reservedCredits ?? 0).toLocaleString("fa-IR")}</span>
+            <span>روزهای فعال رایگان باقی‌مانده: {(creditStatus.data?.freeActiveDaysRemaining ?? 0).toLocaleString("fa-IR")} از ۷</span>
+            <span>پایان چرخه رایگان: {formatDate(creditStatus.data?.freeCycleEndsAt)}</span>
+            {creditStatus.data?.isPlus && <span>پایان اشتراک فعلی: {formatDate(creditStatus.data.entitlementEndsAt)}</span>}
+            {!!creditStatus.data?.queuedEntitlements?.length && <span>اشتراک‌های در صف: {creditStatus.data.queuedEntitlements.map((item) => `${item.planCode === "plus_monthly" ? "ماهانه" : "سه‌ماهه"} · ${item.grantedCredits.toLocaleString("fa-IR")} اعتبار`).join("، ")}</span>}
+          </div>
+        </div>
+      </section>
+
       {message && <div role="status" className="billing-feedback success"><CheckCircle2 size={18}/>{message}</div>}
       {error && <div role="alert" className="billing-feedback error"><AlertCircle size={18}/>{error}</div>}
 
@@ -156,7 +171,7 @@ export default function BillingScreen() {
         <>
           <section className="billing-card-details">
             <div className="billing-card-heading"><CreditCard size={19}/><strong>اطلاعات واریز</strong></div>
-            <div className="billing-card-number" dir="ltr">{paymentDetails.cardNumber.replace(/(\d{4})(?=\d)/g, "$1  ")}</div>
+            <div className="billing-card-number" dir="ltr">{paymentDetails.cardNumber.replace(/(\d{4})(?=\d)/g, "$1 ")}</div>
             <div className="billing-card-meta"><span>به نام: <strong>{paymentDetails.accountHolderName}</strong></span><button type="button" onClick={() => void copyText(paymentDetails.cardNumber)}><Copy size={15}/> کپی شماره کارت</button></div>
             {paymentDetails.instructions && <p className="billing-instructions">{paymentDetails.instructions}</p>}
           </section>
