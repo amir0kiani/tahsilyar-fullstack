@@ -63,6 +63,7 @@ export async function reserveAICredits(args: {
   if (reserve <= 0) throw new Error("A positive credit reservation is required");
   const operationKey = randomUUID();
 
+  await advanceCreditEntitlements(args.userId, now);
   return db.transaction(async (tx) => {
     const [paid] = await tx.select({ wallet: creditWallets })
       .from(creditWallets)
@@ -238,4 +239,37 @@ export async function markAICreditOperationUnknown(operationKey: string, failure
   if (!db) throw new Error("Database is not configured");
   await db.update(creditOperations).set({ status: "unknown", failureCode })
     .where(and(eq(creditOperations.operationKey, operationKey), eq(creditOperations.status, "reserved")));
+}
+
+export async function advanceCreditEntitlements(userId: number, now = new Date()) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  return db.transaction(async (tx) => {
+    const active = await tx.select({ entitlement: creditEntitlements, wallet: creditWallets })
+      .from(creditEntitlements).innerJoin(creditWallets, eq(creditWallets.entitlementId, creditEntitlements.id))
+      .where(and(eq(creditEntitlements.userId, userId), eq(creditEntitlements.status, "active")))
+      .orderBy(asc(creditEntitlements.createdAt)).for("update");
+    let hasUsable = false;
+    for (const item of active) {
+      const exhausted = item.wallet.balanceCredits <= 0 && item.wallet.reservedCredits <= 0;
+      const timedOut = !item.entitlement.endsAt || item.entitlement.endsAt <= now;
+      if (exhausted || timedOut) {
+        await tx.update(creditEntitlements).set({ status: "expired" }).where(eq(creditEntitlements.id, item.entitlement.id));
+        await tx.update(creditWallets).set({ status: "expired" }).where(eq(creditWallets.id, item.wallet.id));
+      } else {
+        hasUsable = true;
+      }
+    }
+    if (hasUsable) return { activated: false };
+    const [queued] = await tx.select().from(creditEntitlements)
+      .where(and(eq(creditEntitlements.userId, userId), eq(creditEntitlements.status, "queued")))
+      .orderBy(asc(creditEntitlements.createdAt)).limit(1).for("update");
+    if (!queued) return { activated: false };
+    const endsAt = addCalendarMonths(now, queued.durationMonths);
+    await tx.update(creditEntitlements).set({ status: "active", startsAt: now, endsAt })
+      .where(eq(creditEntitlements.id, queued.id));
+    await tx.update(creditWallets).set({ status: "active" })
+      .where(eq(creditWallets.entitlementId, queued.id));
+    return { activated: true, entitlementId: queued.id, startsAt: now, endsAt };
+  });
 }
