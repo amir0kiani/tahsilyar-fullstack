@@ -569,6 +569,7 @@ export async function submitManualPaymentReceipt(input: {
   body: Buffer;
   mimeType: string;
 }) {
+  assertPaymentInfrastructureReady();
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   const transferReference = input.transferReference.trim();
