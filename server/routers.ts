@@ -11,7 +11,7 @@ import { buildStudentContext } from "./aiContext";
 
 
 import { getWeightedCreditStatus, reserveAICredits, settleAICredits, releaseAICreditReservation, markAICreditOperationUnknown, type MeteredFeature } from "./creditWallet";
-import { getManualCheckoutInfo, getAdminManualPaymentSettings, saveAdminManualPaymentSettings, createManualPaymentOrder, getMyManualPaymentOrders, listAdminManualPaymentRequests, approveManualPayment, rejectManualPayment, getAdminManualPaymentReceiptUrl } from "./manualPayments";
+import { getManualCheckoutInfo, getAdminManualPaymentSettings, saveAdminManualPaymentSettings, createManualPaymentOrder, getMyManualPaymentOrders, cancelManualPaymentOrder, listAdminManualPaymentRequests, approveManualPayment, rejectManualPayment, getAdminManualPaymentReceiptUrl } from "./manualPayments";
 
 
 async function invokeMeteredLLM(userId: number, featureKey: MeteredFeature, params: Parameters<typeof invokeLLM>[0]) {
@@ -383,6 +383,17 @@ export const appRouter = router({
       }
     }),
     myManualOrders: protectedProcedure.query(({ ctx }) => getMyManualPaymentOrders(ctx.user.id)),
+    cancelManualOrder: protectedProcedure.input(z.object({
+      requestId: z.number().int().positive(),
+    })).mutation(async ({ ctx, input }) => {
+      try {
+        return await cancelManualPaymentOrder(ctx.user.id, input.requestId);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "";
+        const safe = ["پیدا نشد", "قابل لغو"].some((part) => message.includes(part));
+        throw new TRPCError({ code: safe ? "PRECONDITION_FAILED" : "INTERNAL_SERVER_ERROR", message: safe ? message : "لغو سفارش انجام نشد." });
+      }
+    }),
     checkout: protectedProcedure.input(z.object({ planCode: z.enum(["plus_monthly", "plus_quarterly"]) }))
       .mutation(async (): Promise<{ paymentId: number; redirectUrl: string }> => {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "پرداخت زرین‌پال برای تحصیل‌یار غیرفعال است؛ روش پرداخت دستی پس از تکمیل تنظیمات فعال می‌شود." });
