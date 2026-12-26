@@ -231,6 +231,46 @@ export const payments = mysqlTable("payments", {
   statusIdx: index("payments_status_idx").on(table.status),
 }));
 
+// Manual bank-transfer checkout. Card data is stored encrypted; never persist PAN in plaintext.
+export const paymentSettings = mysqlTable("payment_settings", {
+  id: int("id").autoincrement().primaryKey(),
+  accountHolderName: varchar("accountHolderName", { length: 160 }).notNull(),
+  cardNumberEncrypted: text("cardNumberEncrypted").notNull(),
+  cardNumberLast4: varchar("cardNumberLast4", { length: 4 }).notNull(),
+  encryptionKeyVersion: int("encryptionKeyVersion").default(1).notNull(),
+  instructions: text("instructions"),
+  isEnabled: int("isEnabled").default(0).notNull(),
+  updatedBy: int("updatedBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const manualPaymentRequests = mysqlTable("manual_payment_requests", {
+  id: int("id").autoincrement().primaryKey(),
+  paymentId: int("paymentId").notNull(),
+  userId: int("userId").notNull(),
+  orderCode: varchar("orderCode", { length: 40 }).notNull(),
+  planCode: varchar("planCode", { length: 32 }).notNull(),
+  amountRials: int("amountRials").notNull(),
+  status: mysqlEnum("status", ["pending_review", "approved", "rejected"]).default("pending_review").notNull(),
+  transferReference: varchar("transferReference", { length: 100 }),
+  transferredAt: timestamp("transferredAt"),
+  receiptObjectKey: varchar("receiptObjectKey", { length: 512 }),
+  receiptMimeType: varchar("receiptMimeType", { length: 100 }),
+  receiptSizeBytes: int("receiptSizeBytes"),
+  receiptSha256: varchar("receiptSha256", { length: 64 }),
+  reviewedBy: int("reviewedBy"),
+  reviewedAt: timestamp("reviewedAt"),
+  rejectionReason: text("rejectionReason"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => ({
+  paymentUnique: uniqueIndex("manual_payment_requests_payment_unique").on(table.paymentId),
+  orderCodeUnique: uniqueIndex("manual_payment_requests_order_code_unique").on(table.orderCode),
+  userCreatedIdx: index("manual_payment_requests_user_created_idx").on(table.userId, table.createdAt),
+  statusCreatedIdx: index("manual_payment_requests_status_created_idx").on(table.status, table.createdAt),
+}));
+
 export const aiUsageMonthly = mysqlTable("ai_usage_monthly", {
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull(),
