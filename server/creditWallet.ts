@@ -232,3 +232,10 @@ export async function getWeightedCreditStatus(userId: number, now = new Date()) 
     walletType: wallet?.walletType ?? (plus ? "plus" : "free"),
   };
 }
+
+export async function markAICreditOperationUnknown(operationKey: string, failureCode = "provider_outcome_unknown") {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  await db.update(creditOperations).set({ status: "unknown", failureCode })
+    .where(and(eq(creditOperations.operationKey, operationKey), eq(creditOperations.status, "reserved")));
+}
