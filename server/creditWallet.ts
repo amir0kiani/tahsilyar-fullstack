@@ -221,6 +221,13 @@ export async function releaseAICreditReservation(operationKey: string, failureCo
         .where(and(eq(creditOperations.walletId, wallet.id), sql`${creditOperations.status} IN ('reserved','unknown')`)).limit(1);
       if (!other) {
         await tx.update(freeActiveDays).set({ status: "released", walletId: null }).where(eq(freeActiveDays.id, day.id));
+        if (balanceAfter > 0) {
+          await tx.insert(creditLedger).values({
+            walletId: wallet.id, operationId: operation.id, eventKey: operation.operationKey + ":close-unused",
+            eventType: "expire", deltaBalance: -balanceAfter, deltaReserved: 0,
+            balanceAfter: 0, reservedAfter: 0,
+          });
+        }
         await tx.update(creditWallets).set({ status: "closed", balanceCredits: 0 }).where(eq(creditWallets.id, wallet.id));
       }
     }
