@@ -118,6 +118,17 @@ function getReceiptS3Client(): { client: S3Client; bucket: string } {
   ) {
     throw new Error("Private payment receipt storage is not configured");
   }
+  if (paymentReceiptS3Endpoint) {
+    let endpoint: URL;
+    try {
+      endpoint = new URL(paymentReceiptS3Endpoint);
+    } catch {
+      throw new Error("Private payment receipt storage endpoint is invalid");
+    }
+    if (endpoint.protocol !== "https:") {
+      throw new Error("Private payment receipt storage requires HTTPS");
+    }
+  }
   const client = new S3Client({
     region: paymentReceiptS3Region,
     ...(paymentReceiptS3Endpoint
