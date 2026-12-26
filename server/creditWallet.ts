@@ -110,6 +110,11 @@ export async function reserveAICredits(args: {
           balanceCredits: FREE_DAILY_CREDITS, reservedCredits: 0, status: "active",
         });
         const [loadedWallet] = await tx.select().from(creditWallets).where(eq(creditWallets.id, Number(createdWallet.insertId))).limit(1);
+        await tx.insert(creditLedger).values({
+          walletId: loadedWallet.id, eventKey: "grant:free:" + args.userId + ":" + dayKey, eventType: "grant",
+          deltaBalance: FREE_DAILY_CREDITS, deltaReserved: 0,
+          balanceAfter: FREE_DAILY_CREDITS, reservedAfter: 0,
+        });
         wallet = loadedWallet;
         freeDayId = day.id;
         await tx.update(freeActiveDays).set({ walletId: wallet.id }).where(eq(freeActiveDays.id, day.id));
