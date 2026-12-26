@@ -291,6 +291,47 @@ export async function getMyManualPaymentOrders(userId: number) {
     .orderBy(desc(manualPaymentRequests.createdAt)).limit(30);
 }
 
+export async function cancelManualPaymentOrder(userId: number, requestId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  const [preview] = await db.select({
+    paymentId: manualPaymentRequests.paymentId,
+  }).from(manualPaymentRequests).where(and(
+    eq(manualPaymentRequests.id, requestId),
+    eq(manualPaymentRequests.userId, userId),
+  )).limit(1);
+  if (!preview) throw new Error("سفارش پرداخت پیدا نشد.");
+
+  return db.transaction(async (tx) => {
+    const [payment] = await tx.select().from(payments)
+      .where(eq(payments.id, preview.paymentId)).limit(1).for("update");
+    const [request] = await tx.select().from(manualPaymentRequests)
+      .where(eq(manualPaymentRequests.id, requestId)).limit(1).for("update");
+    if (!payment || !request || request.userId !== userId) {
+      throw new Error("سفارش پرداخت پیدا نشد.");
+    }
+    if (request.status === "cancelled" && payment.status === "failed") {
+      return { cancelled: true, duplicate: true };
+    }
+    if (
+      request.status !== "awaiting_transfer" ||
+      payment.status !== "pending" ||
+      payment.provider !== "manual_transfer" ||
+      payment.userId !== userId ||
+      payment.amountRials !== request.amountRials
+    ) {
+      throw new Error("این سفارش پس از ارسال رسید یا تغییر وضعیت قابل لغو نیست.");
+    }
+    await tx.update(manualPaymentRequests).set({ status: "cancelled" })
+      .where(eq(manualPaymentRequests.id, requestId));
+    await tx.update(payments).set({
+      status: "failed",
+      failureReason: "cancelled_by_user",
+    }).where(eq(payments.id, payment.id));
+    return { cancelled: true, duplicate: false };
+  });
+}
+
 export async function listAdminManualPaymentRequests() {
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
