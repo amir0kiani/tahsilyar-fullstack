@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { ENV } from "./_core/env";
 import {
   createPaymentReceiptObjectKey,
+  isPrivatePaymentReceiptStorageConfigured,
   MAX_PAYMENT_RECEIPT_BYTES,
   validatePaymentReceipt,
 } from "./paymentReceiptStorage";
@@ -10,6 +12,39 @@ const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0x00]);
 const pdf = Buffer.from("%PDF-1.7\n");
 
 describe("private payment receipt storage safeguards", () => {
+  it("fails closed until the external private bucket policy is explicitly confirmed", () => {
+    const original = {
+      bucket: ENV.paymentReceiptS3Bucket,
+      region: ENV.paymentReceiptS3Region,
+      endpoint: ENV.paymentReceiptS3Endpoint,
+      accessKey: ENV.paymentReceiptS3AccessKeyId,
+      secret: ENV.paymentReceiptS3SecretAccessKey,
+      confirmed: ENV.paymentReceiptStoragePrivateConfirmed,
+    };
+    try {
+      ENV.paymentReceiptS3Bucket = "private-receipts";
+      ENV.paymentReceiptS3Region = "eu-central-1";
+      ENV.paymentReceiptS3Endpoint = "";
+      ENV.paymentReceiptS3AccessKeyId = "service-user";
+      ENV.paymentReceiptS3SecretAccessKey = "service-secret";
+      ENV.paymentReceiptStoragePrivateConfirmed = false;
+      expect(isPrivatePaymentReceiptStorageConfigured()).toBe(false);
+      ENV.paymentReceiptStoragePrivateConfirmed = true;
+      expect(isPrivatePaymentReceiptStorageConfigured()).toBe(true);
+      ENV.paymentReceiptS3Endpoint = "http://storage.example";
+      expect(isPrivatePaymentReceiptStorageConfigured()).toBe(false);
+      ENV.paymentReceiptS3Endpoint = "https://storage.example";
+      expect(isPrivatePaymentReceiptStorageConfigured()).toBe(true);
+    } finally {
+      ENV.paymentReceiptS3Bucket = original.bucket;
+      ENV.paymentReceiptS3Region = original.region;
+      ENV.paymentReceiptS3Endpoint = original.endpoint;
+      ENV.paymentReceiptS3AccessKeyId = original.accessKey;
+      ENV.paymentReceiptS3SecretAccessKey = original.secret;
+      ENV.paymentReceiptStoragePrivateConfirmed = original.confirmed;
+    }
+  });
+
   it("validates supported file signatures and calculates a digest", () => {
     for (const [body, mime] of [
       [png, "image/png"],
