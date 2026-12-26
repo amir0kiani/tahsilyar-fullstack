@@ -377,7 +377,7 @@ export async function approveManualPayment(requestId: number, adminUserId: numbe
         eq(creditEntitlements.status, "active"),
         eq(creditWallets.status, "active"),
         gt(creditEntitlements.endsAt, now),
-      )).orderBy(asc(creditEntitlements.createdAt)).limit(1).for("update");
+      )).orderBy(asc(creditEntitlements.createdAt)).for("update");
     const activeEntitlement = active.find((item) => isUsableManualEntitlement({
       entitlementStatus: item.entitlement.status,
       walletStatus: item.wallet.status,
