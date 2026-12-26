@@ -35,7 +35,10 @@ function normalizeAndValidateCardNumber(cardNumber: string): string {
   if (typeof cardNumber !== "string") {
     throw new Error("Invalid card number");
   }
-  const normalized = cardNumber.replace(/[\s-]/g, "");
+  const normalized = cardNumber
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[\s-]/g, "");
   if (!CARD_NUMBER_PATTERN.test(normalized)) {
     throw new Error("Invalid card number");
   }
