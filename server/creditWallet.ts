@@ -1,0 +1,234 @@
+import { randomUUID } from "node:crypto";
+import { and, asc, eq, gt, sql } from "drizzle-orm";
+import {
+  creditEntitlements, creditWallets, creditOperations, creditLedger,
+  freeCreditCycles, freeActiveDays, users,
+} from "../drizzle/schema";
+import { getDb } from "./db";
+
+export const FREE_DAILY_CREDITS = 40_000;
+export const FREE_ACTIVE_DAYS = 7;
+export const FREE_CYCLE_DAYS = 30;
+
+export type MeteredFeature = "chat_message" | "plan_generate" | "plan_update" | "progress_analysis";
+
+const addDays = (date: Date, days: number) => new Date(date.getTime() + days * 86_400_000);
+const tehranDayKey = (date = new Date()) => new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit",
+}).format(date);
+
+function addCalendarMonths(date: Date, months: number) {
+  const result = new Date(date);
+  const day = result.getDate();
+  result.setDate(1);
+  result.setMonth(result.getMonth() + months);
+  const lastDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
+  result.setDate(Math.min(day, lastDay));
+  return result;
+}
+
+export function weightedCredits(inputTokens: number, outputTokens: number) {
+  if (!Number.isSafeInteger(inputTokens) || !Number.isSafeInteger(outputTokens) || inputTokens < 0 || outputTokens < 0) {
+    throw new Error("Invalid token usage returned by AI provider");
+  }
+  const total = inputTokens + outputTokens * 5;
+  if (!Number.isSafeInteger(total)) throw new Error("AI credit calculation overflow");
+  return total;
+}
+
+async function ensureFreeCycle(tx: any, userId: number, now: Date) {
+  const [existing] = await tx.select().from(freeCreditCycles).where(eq(freeCreditCycles.userId, userId)).limit(1).for("update");
+  if (existing && existing.endsAt > now) return existing;
+  const [user] = await tx.select({ createdAt: users.createdAt }).from(users).where(eq(users.id, userId)).limit(1);
+  if (!user) throw new Error("User account not found");
+  const startsAt = existing ? existing.endsAt : user.createdAt;
+  const endsAt = addDays(startsAt, FREE_CYCLE_DAYS);
+  if (existing) {
+    await tx.update(freeCreditCycles).set({ startsAt, endsAt, activeDaysUsed: 0 }).where(eq(freeCreditCycles.id, existing.id));
+    return { ...existing, startsAt, endsAt, activeDaysUsed: 0 };
+  }
+  const [inserted] = await tx.insert(freeCreditCycles).values({ userId, startsAt, endsAt, activeDaysUsed: 0 });
+  const [cycle] = await tx.select().from(freeCreditCycles).where(eq(freeCreditCycles.id, Number(inserted.insertId))).limit(1);
+  return cycle;
+}
+
+export async function reserveAICredits(args: {
+  userId: number; featureKey: MeteredFeature; estimatedInputTokens: number;
+  maxOutputTokens: number; model: string; now?: Date;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  const now = args.now ?? new Date();
+  const reserve = weightedCredits(args.estimatedInputTokens, args.maxOutputTokens);
+  if (reserve <= 0) throw new Error("A positive credit reservation is required");
+  const operationKey = randomUUID();
+
+  return db.transaction(async (tx) => {
+    const [paid] = await tx.select({ wallet: creditWallets })
+      .from(creditWallets)
+      .innerJoin(creditEntitlements, eq(creditEntitlements.id, creditWallets.entitlementId))
+      .where(and(
+        eq(creditWallets.userId, args.userId), eq(creditWallets.walletType, "plus"),
+        eq(creditWallets.status, "active"), eq(creditEntitlements.status, "active"),
+        gt(creditEntitlements.endsAt, now),
+      )).orderBy(asc(creditEntitlements.createdAt)).limit(1).for("update");
+    let wallet = paid?.wallet;
+    let freeDayId: number | null = null;
+
+    if (!wallet) {
+      const cycle = await ensureFreeCycle(tx, args.userId, now);
+      if (cycle.activeDaysUsed >= FREE_ACTIVE_DAYS) throw new Error("FREE_ACTIVE_DAYS_EXHAUSTED");
+      const dayKey = tehranDayKey(now);
+      let [day] = await tx.select().from(freeActiveDays)
+        .where(and(eq(freeActiveDays.userId, args.userId), eq(freeActiveDays.dayKey, dayKey))).limit(1).for("update");
+      if (day?.status === "released") {
+        await tx.update(freeActiveDays).set({ status: "reserved", walletId: null }).where(eq(freeActiveDays.id, day.id));
+        day = { ...day, status: "reserved", walletId: null };
+      }
+      if (!day) {
+        const [createdDay] = await tx.insert(freeActiveDays).values({
+          cycleId: cycle.id, userId: args.userId, dayKey, status: "reserved",
+        });
+        const [loadedDay] = await tx.select().from(freeActiveDays).where(eq(freeActiveDays.id, Number(createdDay.insertId))).limit(1);
+        day = loadedDay;
+      }
+      if (day.status === "reserved" && day.walletId) {
+        const [existingWallet] = await tx.select().from(creditWallets).where(eq(creditWallets.id, day.walletId)).limit(1).for("update");
+        wallet = existingWallet;
+      }
+      if (!wallet) {
+        const dayStart = new Date(now);
+        const dayEnd = addDays(dayStart, 1);
+        const [createdWallet] = await tx.insert(creditWallets).values({
+          userId: args.userId, walletType: "free", cycleStartedAt: dayStart, cycleEndsAt: dayEnd,
+          balanceCredits: FREE_DAILY_CREDITS, reservedCredits: 0, status: "active",
+        });
+        const [loadedWallet] = await tx.select().from(creditWallets).where(eq(creditWallets.id, Number(createdWallet.insertId))).limit(1);
+        wallet = loadedWallet;
+        freeDayId = day.id;
+        await tx.update(freeActiveDays).set({ walletId: wallet.id }).where(eq(freeActiveDays.id, day.id));
+      } else {
+        freeDayId = day.id;
+      }
+    }
+
+    if (!wallet || wallet.status !== "active") throw new Error("No active AI credit wallet");
+    const available = wallet.balanceCredits - wallet.reservedCredits;
+    if (available < reserve) throw new Error("INSUFFICIENT_AI_CREDITS");
+
+    await tx.update(creditWallets).set({
+      balanceCredits: wallet.balanceCredits - reserve,
+      reservedCredits: wallet.reservedCredits + reserve,
+    }).where(eq(creditWallets.id, wallet.id));
+    const [createdOperation] = await tx.insert(creditOperations).values({
+      userId: args.userId, walletId: wallet.id, operationKey, featureKey: args.featureKey,
+      status: "reserved", reservedCredits: reserve, model: args.model,
+    });
+    const operationId = Number(createdOperation.insertId);
+    await tx.insert(creditLedger).values({
+      walletId: wallet.id, operationId, eventKey: operationKey + ":reserve", eventType: "reserve",
+      deltaBalance: -reserve, deltaReserved: reserve,
+      balanceAfter: wallet.balanceCredits - reserve, reservedAfter: wallet.reservedCredits + reserve,
+    });
+    return { operationKey, operationId, walletId: wallet.id, freeDayId, reservedCredits: reserve };
+  });
+}
+
+export async function settleAICredits(args: {
+  operationKey: string; inputTokens: number; outputTokens: number; model: string;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  const actual = weightedCredits(args.inputTokens, args.outputTokens);
+  return db.transaction(async (tx) => {
+    const [operation] = await tx.select().from(creditOperations)
+      .where(eq(creditOperations.operationKey, args.operationKey)).limit(1).for("update");
+    if (!operation) throw new Error("Credit operation not found");
+    if (operation.status === "succeeded") return { settled: true, duplicate: true, actualCredits: operation.actualCredits };
+    if (operation.status !== "reserved") throw new Error("Credit operation is not settleable");
+    if (actual > operation.reservedCredits) throw new Error("Actual AI usage exceeded reserved credits; operation requires reconciliation");
+    const [wallet] = await tx.select().from(creditWallets).where(eq(creditWallets.id, operation.walletId)).limit(1).for("update");
+    if (!wallet || wallet.reservedCredits < operation.reservedCredits) throw new Error("Wallet reservation invariant failed");
+    const release = operation.reservedCredits - actual;
+    const balanceAfter = wallet.balanceCredits + release;
+    const reservedAfter = wallet.reservedCredits - operation.reservedCredits;
+    await tx.update(creditWallets).set({ balanceCredits: balanceAfter, reservedCredits: reservedAfter }).where(eq(creditWallets.id, wallet.id));
+    await tx.update(creditOperations).set({
+      status: "succeeded", inputTokens: args.inputTokens, outputTokens: args.outputTokens,
+      actualCredits: actual, model: args.model, settledAt: new Date(),
+    }).where(eq(creditOperations.id, operation.id));
+    await tx.insert(creditLedger).values({
+      walletId: wallet.id, operationId: operation.id, eventKey: operation.operationKey + ":settle",
+      eventType: "settle", deltaBalance: release, deltaReserved: -operation.reservedCredits,
+      balanceAfter, reservedAfter,
+    });
+    const [day] = await tx.select().from(freeActiveDays).where(eq(freeActiveDays.walletId, wallet.id)).limit(1).for("update");
+    if (day?.status === "reserved") {
+      await tx.update(freeActiveDays).set({ status: "active" }).where(eq(freeActiveDays.id, day.id));
+      await tx.update(freeCreditCycles).set({ activeDaysUsed: sql`${freeCreditCycles.activeDaysUsed} + 1` })
+        .where(and(eq(freeCreditCycles.id, day.cycleId), sql`${freeCreditCycles.activeDaysUsed} < ${FREE_ACTIVE_DAYS}`));
+    }
+    return { settled: true, duplicate: false, actualCredits: actual, balanceCredits: balanceAfter };
+  });
+}
+
+export async function releaseAICreditReservation(operationKey: string, failureCode = "provider_error") {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  return db.transaction(async (tx) => {
+    const [operation] = await tx.select().from(creditOperations)
+      .where(eq(creditOperations.operationKey, operationKey)).limit(1).for("update");
+    if (!operation || operation.status !== "reserved") return { released: false };
+    const [wallet] = await tx.select().from(creditWallets).where(eq(creditWallets.id, operation.walletId)).limit(1).for("update");
+    if (!wallet || wallet.reservedCredits < operation.reservedCredits) throw new Error("Wallet reservation invariant failed");
+    const balanceAfter = wallet.balanceCredits + operation.reservedCredits;
+    const reservedAfter = wallet.reservedCredits - operation.reservedCredits;
+    await tx.update(creditWallets).set({ balanceCredits: balanceAfter, reservedCredits: reservedAfter }).where(eq(creditWallets.id, wallet.id));
+    await tx.update(creditOperations).set({ status: "failed", failureCode, settledAt: new Date() }).where(eq(creditOperations.id, operation.id));
+    await tx.insert(creditLedger).values({
+      walletId: wallet.id, operationId: operation.id, eventKey: operation.operationKey + ":release",
+      eventType: "release", deltaBalance: operation.reservedCredits, deltaReserved: -operation.reservedCredits,
+      balanceAfter, reservedAfter,
+    });
+    const [day] = await tx.select().from(freeActiveDays).where(eq(freeActiveDays.walletId, wallet.id)).limit(1).for("update");
+    if (day?.status === "reserved") {
+      const [other] = await tx.select({ id: creditOperations.id }).from(creditOperations)
+        .where(and(eq(creditOperations.walletId, wallet.id), eq(creditOperations.status, "reserved"))).limit(1);
+      if (!other) {
+        await tx.update(freeActiveDays).set({ status: "released", walletId: null }).where(eq(freeActiveDays.id, day.id));
+        await tx.update(creditWallets).set({ status: "closed", balanceCredits: 0 }).where(eq(creditWallets.id, wallet.id));
+      }
+    }
+    return { released: true };
+  });
+}
+
+export async function getWeightedCreditStatus(userId: number, now = new Date()) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  const [plus] = await db.select({ wallet: creditWallets, entitlement: creditEntitlements })
+    .from(creditWallets).innerJoin(creditEntitlements, eq(creditEntitlements.id, creditWallets.entitlementId))
+    .where(and(eq(creditWallets.userId, userId), eq(creditWallets.walletType, "plus"),
+      eq(creditWallets.status, "active"), eq(creditEntitlements.status, "active"), gt(creditEntitlements.endsAt, now)))
+    .orderBy(asc(creditEntitlements.createdAt)).limit(1);
+  const [cycle] = await db.select().from(freeCreditCycles).where(eq(freeCreditCycles.userId, userId)).limit(1);
+  const dayKey = tehranDayKey(now);
+  const [day] = await db.select().from(freeActiveDays)
+    .where(and(eq(freeActiveDays.userId, userId), eq(freeActiveDays.dayKey, dayKey))).limit(1);
+  const [freeWallet] = day?.walletId
+    ? await db.select().from(creditWallets).where(eq(creditWallets.id, day.walletId)).limit(1)
+    : [];
+  const wallet = plus?.wallet ?? freeWallet;
+  return {
+    isPlus: Boolean(plus),
+    planCode: plus?.entitlement.planCode ?? null,
+    balanceCredits: wallet?.balanceCredits ?? 0,
+    reservedCredits: wallet?.reservedCredits ?? 0,
+    availableCredits: Math.max(0, (wallet?.balanceCredits ?? 0) - (wallet?.reservedCredits ?? 0)),
+    freeActiveDaysUsed: cycle?.activeDaysUsed ?? 0,
+    freeActiveDaysRemaining: cycle ? Math.max(0, FREE_ACTIVE_DAYS - cycle.activeDaysUsed) : FREE_ACTIVE_DAYS,
+    freeCycleEndsAt: cycle?.endsAt ?? null,
+    entitlementEndsAt: plus?.entitlement.endsAt ?? null,
+    walletType: wallet?.walletType ?? (plus ? "plus" : "free"),
+  };
+}
