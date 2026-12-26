@@ -92,6 +92,7 @@ export default function AdminPayments() {
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${settings.data?.settings?.isEnabled === 1 ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{settings.data?.settings?.isEnabled === 1 ? "پرداخت فعال" : "پرداخت غیرفعال"}</span>
       </div>
       {settings.isLoading ? <p className="text-sm text-[var(--ink-soft)]">در حال دریافت تنظیمات…</p> : settings.isError ? <p className="text-sm text-red-700">دریافت تنظیمات پرداخت ممکن نشد.</p> : <>
+        <p className="mb-4 rounded-xl border border-[var(--line)] bg-[var(--cream)] p-3 text-xs leading-6 text-[var(--ink-soft)]">متغیر PAYMENT_RECEIPT_STORAGE_PRIVATE_CONFIRMED فقط پس از بررسی واقعی تنظیمات مخزن، مسدودبودن دسترسی عمومی و محدودبودن مجوزها به سرویس سرور باید در Secrets روی true قرار گیرد. وجود کلیدهای اتصال به‌تنهایی خصوصی‌بودن مخزن را ثابت نمی‌کند.</p>
         <div className="mb-5 grid gap-2 sm:grid-cols-2">
           <div className="rounded-xl bg-[var(--cream)] p-3 text-sm"><span className="block text-xs text-[var(--ink-soft)]">کلید رمزنگاری</span><strong>{settings.data?.encryptionConfigured ? "تنظیم شده" : "تنظیم نشده"}</strong></div>
           <div className="rounded-xl bg-[var(--cream)] p-3 text-sm"><span className="block text-xs text-[var(--ink-soft)]">فضای ذخیره‌سازی خصوصی</span><strong>{settings.data?.receiptStorageConfigured ? "تنظیمات اتصال موجود" : "تنظیم نشده"}</strong></div>
