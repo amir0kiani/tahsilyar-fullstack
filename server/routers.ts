@@ -9,7 +9,8 @@ import { TRPCError } from "@trpc/server";
 import { addConversationMessage, createStudyPlan, getLatestStudyPlan, getStudyPlanById, getOrCreateConversation, getRecentConversationMessages, getStudentProfile, getStudentContextSnapshot, setStudySessionCompleted, upsertStudentProfile, clearConversation, saveExamAttempt, getExamHistory, getAcademicMastery, getAssessmentCatalog, getAssessmentQuestions, getStudentLessonProgress, setStudentLessonProgress, getAdminOverview, getAdminUsers } from "./db";
 import { buildStudentContext } from "./aiContext";
 
-import { createZarinpalCheckout } from "./zarinpal";\nimport { getWeightedCreditStatus } from "./creditWallet";
+import { createZarinpalCheckout } from "./zarinpal";
+import { getWeightedCreditStatus, reserveAICredits, settleAICredits, releaseAICreditReservation, markAICreditOperationUnknown, type MeteredFeature } from "./creditWallet";
 
 
 async function invokeMeteredLLM(userId: number, featureKey: MeteredFeature, params: Parameters<typeof invokeLLM>[0]) {
