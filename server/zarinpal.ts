@@ -6,6 +6,7 @@ import {
   subscriptionPlans,
   creditEntitlements,
   creditWallets,
+  creditLedger,
 } from "../drizzle/schema";
 import { getDb } from "./db";
 import { advanceCreditEntitlements } from "./creditWallet";
@@ -191,13 +192,19 @@ export function registerZarinpalRoutes(app: Express) {
           paymentId: lockedPayment.id,
         });
         const entitlementId = Number(createdEntitlement.insertId);
-        await tx.insert(creditWallets).values({
+        const [createdWallet] = await tx.insert(creditWallets).values({
           userId: lockedPayment.userId,
           entitlementId,
           walletType: "plus",
           balanceCredits: grantedCredits,
           reservedCredits: 0,
           status: "active",
+        });
+        const walletId = Number(createdWallet.insertId);
+        await tx.insert(creditLedger).values({
+          walletId, eventKey: "grant:payment:" + lockedPayment.id, eventType: "grant",
+          deltaBalance: grantedCredits, deltaReserved: 0,
+          balanceAfter: grantedCredits, reservedAfter: 0,
         });
 
         await tx.update(payments).set({
