@@ -301,7 +301,7 @@ export const appRouter = router({
     }),
     manualPaymentReceiptUrl: adminProcedure.input(z.object({
       requestId: z.number().int().positive(),
-    })).query(async ({ input }) => {
+    })).query(async ({ ctx, input }) => {
       try {
         return { url: await getAdminManualPaymentReceiptUrl(input.requestId, ctx.user.id) };
       } catch {
