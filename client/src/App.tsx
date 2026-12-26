@@ -8,14 +8,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
 import "./index.css";
 
-type Screen = "home" | "companion" | "progress" | "schedule" | "profile";
+type Screen = "home" | "companion" | "progress" | "schedule" | "profile" | "billing";
 type IconName =
   | "home" | "event_note" | "auto_awesome" | "insights" | "person" | "arrow_back" | "arrow_forward"
   | "check_circle" | "lock" | "mail" | "person_outline" | "menu_book" | "timer" | "trending_up"
   | "calendar_month" | "play_arrow" | "pause_circle" | "more_horiz" | "add" | "send" | "bolt"
   | "target" | "notifications" | "settings" | "logout" | "chevron_left" | "chevron_right"
   | "expand_more" | "edit" | "dark_mode" | "help" | "translate" | "close" | "done" | "schedule"
-  | "psychology" | "favorite" | "check" | "light_mode";
+  | "psychology" | "favorite" | "check" | "light_mode" | "account_balance_wallet";
 
 type ChatMessage = { from: "bot" | "user"; text: string };
 type PlanSession = { id?: number; subject: string; topic: string; start: string; end: string; duration: string; reason: string; day?: string; completed?: number };
@@ -43,7 +43,7 @@ const navItems: { id: Screen; label: string; icon: IconName }[] = [
   { id: "companion", label: "همراه", icon: "auto_awesome" },
   { id: "progress", label: "پیشرفت", icon: "insights" },
   { id: "schedule", label: "برنامه درسی", icon: "calendar_month" },
-  { id: "profile", label: "حساب من", icon: "person" },
+  { id: "profile", label: "حساب من", icon: "person" },\n  { id: "billing", label: "اشتراک و اعتبار", icon: "account_balance_wallet" },
 ];
 
 const commonSubjects = ["فارسی و نگارش", "عربی", "دین و زندگی", "زبان انگلیسی"];
@@ -175,7 +175,7 @@ function AppShell() {
   const chatHistoryQuery = trpc.study.chatHistory.useQuery(undefined, { enabled: auth.isAuthenticated, retry: false });
   const planMutation = trpc.study.generatePlan.useMutation();
   const sessionStatusMutation = trpc.study.setSessionCompleted.useMutation();
-  const billingQuery = trpc.billing.freeCreditStatus.useQuery(undefined, { enabled: auth.isAuthenticated, retry: false });
+  const billingQuery = trpc.billing.creditStatus.useQuery(undefined, { enabled: auth.isAuthenticated, retry: false });
   const checkoutMutation = trpc.billing.checkout.useMutation();
   const claimCreditsMutation = trpc.billing.claimFreeDailyCredits.useMutation({ onSuccess: () => { void billingQuery.refetch(); } });
   const claimedDateRef = useRef<string | null>(null);
@@ -287,28 +287,63 @@ function AppShell() {
     <main className="main-area"><header className="topbar"><div className="topbar-mobile-logo"><LogoMark compact /></div><div className="breadcrumbs"><span>تحصیل‌یار</span><Icon name="chevron_left" size={17} /><strong>{navItems.find((item) => item.id === screen)?.label}</strong></div><div className="topbar-actions"><button className="icon-button" aria-label="تغییر حالت شب" onClick={toggleTheme}><Icon name={theme === "dark" ? "dark_mode" : "light_mode"} size={21} filled /></button><button className="icon-button notification-button" onClick={() => showToast("هنوز یادآوری ثبت نشده است.")}><Icon name="notifications" size={21} filled /></button></div></header><div className="page-content">
       {screen === "home" && auth.isAuthenticated && <section className="billing-checkout-card" dir="rtl">
         <div className="billing-checkout-copy">
-          <span className="billing-eyebrow">اشتراک تحصیل‌یار</span>
-          <h2>{billingQuery.data?.isPaid ? "اشتراک پلاس فعال است" : "با پلاس، مسیرت را کامل‌تر کن"}</h2>
-          <p>{billingQuery.data?.isPaid ? "امکانات اشتراک پلاس برای حسابت فعال است." : billingQuery.data ? `تا امروز ${billingQuery.data.claimedDays} نوبت از ۷ نوبت رایگان این ماه استفاده کرده‌ای.` : "با خرید اشتراک، دسترسی پیوسته‌تری به ابزارهای هوشمند تحصیل‌یار داشته باش."}</p>
-          {billingQuery.data?.isPaid && billingQuery.data.plusQuotas && <div className="plus-quota-list">
-            {Object.entries(billingQuery.data.plusQuotas).map(([feature, quota]) => <span key={feature}>
-              {feature === "chat_message" ? "پیام هوشمند" : feature === "plan_generate" ? "تولید برنامه" : feature === "plan_update" ? "اصلاح برنامه" : feature === "progress_analysis" ? "تحلیل پیشرفت" : feature}
-              : {quota.used.toLocaleString("fa-IR")} از {quota.limit.toLocaleString("fa-IR")}
-            </span>)}
-          </div>}
+          <span className="billing-eyebrow">کیف اعتبار هوشمند</span>
+          <h2>{billingQuery.data?.isPlus ? "اشتراک پلاس فعال است" : "اعتبار هوشمند تحصیل‌یار"}</h2>
+          <p>{billingQuery.data ? `موجودی قابل استفاده: ${billingQuery.data.availableCredits.toLocaleString("fa-IR")} واحد اعتبار وزنی` : "وضعیت اعتبارت را ببین و در صورت نیاز اشتراک بگیر."}</p>
         </div>
-        {!billingQuery.data?.isPaid && <div className="billing-checkout-actions">
-          <button type="button" disabled={checkoutMutation.isPending} onClick={() => void startCheckout("plus_monthly")}>پلاس ماهانه · ۱۴۹ هزار تومان</button>
-          <button type="button" className="billing-secondary" disabled={checkoutMutation.isPending} onClick={() => void startCheckout("plus_quarterly")}>پلاس سه‌ماهه · ۳۹۹ هزار تومان</button>
-        </div>}
+        <div className="billing-checkout-actions">
+          <button type="button" onClick={() => navigate("billing")}>مدیریت اشتراک و اعتبار</button>
+        </div>
       </section>}
 
       {screen === "home" && <HomeScreen navigate={navigate} userName={userName} plan={generatedPlan} completed={completed} onComplete={toggleSession} showToast={showToast} deviceDate={deviceDateLabel} />}
       {screen === "companion" && <CompanionScreen step={plannerStep} current={currentPlanner} answers={plannerAnswers} answered={answeredProfile} messages={messages} chatInput={chatInput} planRange={planRange} onPlanRangeChange={setPlanRange} onChatInput={setChatInput} onSendMessage={sendMessage} isSending={chatMutation.isPending} onAnswer={(answer) => { if (answer) setPlannerAnswers((old) => ({ ...old, [plannerStep]: answer })); else if (plannerStep > 0) setPlannerStep((step) => step - 1); }} onNext={(answer?: string) => handlePlannerNext(answer)} isGenerating={planMutation.isPending} newPlanMode={newPlanMode} onStartNewPlan={() => setNewPlanMode(true)} onCancelNewPlan={() => setNewPlanMode(false)} onGeneratedNewPlan={(plan, answers) => { setGeneratedPlan(plan); setPlannerAnswers(answers); setNewPlanMode(false); setScreen("schedule"); showToast("برنامهٔ جدید در تب برنامهٔ درسی ذخیره شد."); }} onClearChat={() => { clearChatMutation.mutate(undefined, { onSuccess: () => { setMessages([]); showToast("چت قدیمی حذف شد."); }, onError: () => showToast("حذف چت انجام نشد؛ دوباره تلاش کن.") }); }} isClearingChat={clearChatMutation.isPending} />}
       {screen === "progress" && <ProgressScreen plan={generatedPlan} completed={completed} answers={user.answers} />}
       {screen === "schedule" && <ScheduleScreen plan={generatedPlan} completed={completed} onToggle={toggleSession} showToast={showToast} deviceDate={deviceDateLabel} onAddCalendar={addCurrentPlanToCalendar} />}
-      {screen === "profile" && <ProfileScreen user={user} completed={completed} onUpdateUser={(updated) => setUser(updated)} onLogout={() => { void auth.logout(); setUser(null); setGeneratedPlan(null); setPlannerAnswers({}); setCompleted([]); setMessages([]); }} showToast={showToast} />}
+      {screen === "billing" && <BillingScreen status={billingQuery.data} isLoading={billingQuery.isLoading} isCheckoutPending={checkoutMutation.isPending} onBuy={(code) => void startCheckout(code)} onRefresh={() => void billingQuery.refetch()} />}\n      {screen === "profile" && <ProfileScreen user={user} completed={completed} onUpdateUser={(updated) => setUser(updated)} onLogout={() => { void auth.logout(); setUser(null); setGeneratedPlan(null); setPlannerAnswers({}); setCompleted([]); setMessages([]); }} showToast={showToast} />}
     </div><nav className="bottom-nav">{navItems.map((item) => <button key={item.id} className={screen === item.id ? "active" : ""} onClick={() => navigate(item.id)}><Icon name={item.icon} size={22} filled={screen === item.id} /><span>{item.label}</span></button>)}</nav></main>{toast && <div className="toast"><Icon name="check_circle" size={19} filled />{toast}</div>}</div>;
+}
+
+
+function BillingScreen({ status, isLoading, isCheckoutPending, onBuy, onRefresh }: {
+  status?: {
+    isPlus: boolean; planCode: string | null; balanceCredits: number; reservedCredits: number;
+    availableCredits: number; freeActiveDaysUsed: number; freeActiveDaysRemaining: number;
+    freeCycleEndsAt: Date | string | null; entitlementEndsAt: Date | string | null;
+  };
+  isLoading: boolean; isCheckoutPending: boolean;
+  onBuy: (code: "plus_monthly" | "plus_quarterly") => void; onRefresh: () => void;
+}) {
+  const formatDate = (value: Date | string | null | undefined) => value
+    ? new Intl.DateTimeFormat("fa-IR", { dateStyle: "long" }).format(new Date(value))
+    : "—";
+  return <div className="screen profile-screen" dir="rtl">
+    <div className="section-heading"><div><p className="eyebrow">مدیریت حساب</p><h1>اشتراک و اعتبار</h1></div><button className="text-button" onClick={onRefresh}>به‌روزرسانی</button></div>
+    <section className="billing-checkout-card">
+      <div className="billing-checkout-copy"><span className="billing-eyebrow">{status?.isPlus ? "اشتراک پلاس" : "نسخه رایگان"}</span>
+        <h2>{status?.isPlus ? "اعتبار پلاس" : "کیف اعتبار رایگان"}</h2>
+        <p>{isLoading ? "در حال دریافت وضعیت اعتبار..." : `${(status?.availableCredits ?? 0).toLocaleString("fa-IR")} واحد اعتبار وزنی قابل استفاده`}</p>
+        <div className="plus-quota-list">
+          <span>اعتبار رزروشده: {(status?.reservedCredits ?? 0).toLocaleString("fa-IR")}</span>
+          <span>روزهای فعال رایگان باقی‌مانده: {(status?.freeActiveDaysRemaining ?? 7).toLocaleString("fa-IR")} از ۷</span>
+          <span>پایان چرخه رایگان: {formatDate(status?.freeCycleEndsAt)}</span>
+          {status?.isPlus && <span>پایان اشتراک فعال: {formatDate(status.entitlementEndsAt)}</span>}
+        </div>
+      </div>
+    </section>
+    <div className="section-heading compact-heading"><div><p className="eyebrow">طرح‌های اشتراک</p><h2>اعتبار بیشتر، دسترسی پایدارتر</h2></div></div>
+    <div className="dashboard-grid">
+      <article className="today-card card"><div className="card-head"><span className="soft-icon mint"><Icon name="bolt" size={20}/></span><span className="status-tag">ماهانه</span></div>
+        <h3>۱٬۵۰۰٬۰۰۰ واحد اعتبار وزنی</h3><div className="today-stat"><strong>۱۸۹٬۰۰۰</strong><span>تومان / یک ماه</span></div>
+        <button className="primary-button" disabled={isCheckoutPending} onClick={() => onBuy("plus_monthly")}>خرید اشتراک ماهانه</button>
+      </article>
+      <article className="today-card card"><div className="card-head"><span className="soft-icon blue"><Icon name="bolt" size={20}/></span><span className="status-tag">سه‌ماهه</span></div>
+        <h3>۴٬۵۰۰٬۰۰۰ واحد اعتبار وزنی</h3><div className="today-stat"><strong>۵۰۹٬۰۰۰</strong><span>تومان / سه ماه</span></div>
+        <button className="primary-button" disabled={isCheckoutPending} onClick={() => onBuy("plus_quarterly")}>خرید اشتراک سه‌ماهه</button>
+      </article>
+    </div>
+    <p className="muted-label">اعتبار خروجی هوش مصنوعی با ضریب ۵ و اعتبار ورودی با ضریب ۱ محاسبه می‌شود. اعتبار اضافه قابل خرید نیست. اشتراک جدید در صورت فعال بودن اشتراک قبلی در صف قرار می‌گیرد.</p>
+  </div>;
 }
 
 function EmptyState({ icon = "event_note", title, description, action, onAction }: { icon?: IconName; title: string; description: string; action?: string; onAction?: () => void }) {
