@@ -302,6 +302,7 @@ export const appRouter = router({
     manualPaymentReceiptUrl: adminProcedure.input(z.object({
       requestId: z.number().int().positive(),
     })).query(async ({ ctx, input }) => {
+      ctx.res.setHeader("Cache-Control", "private, no-store, max-age=0");
       try {
         return { url: await getAdminManualPaymentReceiptUrl(input.requestId, ctx.user.id) };
       } catch {
@@ -362,7 +363,8 @@ export const appRouter = router({
   }),
   billing: router({
     creditStatus: protectedProcedure.query(({ ctx }) => getWeightedCreditStatus(ctx.user.id)),
-    manualCheckoutInfo: protectedProcedure.query(async () => {
+    manualCheckoutInfo: protectedProcedure.query(async ({ ctx }) => {
+      ctx.res.setHeader("Cache-Control", "private, no-store, max-age=0");
       try {
         return await getManualCheckoutInfo();
       } catch {
