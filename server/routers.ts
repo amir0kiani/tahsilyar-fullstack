@@ -9,8 +9,9 @@ import { TRPCError } from "@trpc/server";
 import { addConversationMessage, createStudyPlan, getLatestStudyPlan, getStudyPlanById, getOrCreateConversation, getRecentConversationMessages, getStudentProfile, getStudentContextSnapshot, setStudySessionCompleted, upsertStudentProfile, clearConversation, saveExamAttempt, getExamHistory, getAcademicMastery, getAssessmentCatalog, getAssessmentQuestions, getStudentLessonProgress, setStudentLessonProgress, getAdminOverview, getAdminUsers } from "./db";
 import { buildStudentContext } from "./aiContext";
 
-import { createZarinpalCheckout } from "./zarinpal";
+
 import { getWeightedCreditStatus, reserveAICredits, settleAICredits, releaseAICreditReservation, markAICreditOperationUnknown, type MeteredFeature } from "./creditWallet";
+import { getManualCheckoutInfo, getAdminManualPaymentSettings, saveAdminManualPaymentSettings, createManualPaymentOrder, getMyManualPaymentOrders, cancelManualPaymentOrder, listAdminManualPaymentRequests, approveManualPayment, rejectManualPayment, getAdminManualPaymentReceiptUrl } from "./manualPayments";
 
 
 async function invokeMeteredLLM(userId: number, featureKey: MeteredFeature, params: Parameters<typeof invokeLLM>[0]) {
@@ -259,6 +260,55 @@ export const appRouter = router({
     users: adminProcedure
       .input(z.object({ search: z.string().max(100).default("") }))
       .query(async ({ input }) => getAdminUsers(input.search)),
+    manualPaymentSettings: adminProcedure.query(() => getAdminManualPaymentSettings()),
+    saveManualPaymentSettings: adminProcedure.input(z.object({
+      accountHolderName: z.string().trim().min(2).max(160),
+      cardNumber: z.string().max(19).optional(),
+      instructions: z.string().max(1000).optional(),
+      isEnabled: z.boolean(),
+    })).mutation(async ({ ctx, input }) => {
+      try {
+        return await saveAdminManualPaymentSettings({ ...input, adminUserId: ctx.user.id });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "";
+        const safe = ["نام صاحب حساب", "شماره کارت", "کلید رمزنگاری", "تنظیمات امن", "فضای خصوصی", "فعال نیست"].some((part) => message.includes(part));
+        throw new TRPCError({ code: safe ? "PRECONDITION_FAILED" : "INTERNAL_SERVER_ERROR", message: safe ? message : "ذخیره تنظیمات پرداخت انجام نشد." });
+      }
+    }),
+    manualPaymentQueue: adminProcedure.query(() => listAdminManualPaymentRequests()),
+    approveManualPayment: adminProcedure.input(z.object({
+      requestId: z.number().int().positive(),
+    })).mutation(async ({ ctx, input }) => {
+      try {
+        return await approveManualPayment(input.requestId, ctx.user.id);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "";
+        const safe = ["پیدا نشد", "قابل تأیید", "کامل و معتبر", "مطابقت ندارد", "مشخصات پلن"].some((part) => message.includes(part));
+        throw new TRPCError({ code: safe ? "PRECONDITION_FAILED" : "INTERNAL_SERVER_ERROR", message: safe ? message : "تأیید پرداخت انجام نشد؛ وضعیت سفارش را دوباره بررسی کن." });
+      }
+    }),
+    rejectManualPayment: adminProcedure.input(z.object({
+      requestId: z.number().int().positive(),
+      reason: z.string().trim().min(5).max(500),
+    })).mutation(async ({ ctx, input }) => {
+      try {
+        return await rejectManualPayment(input.requestId, ctx.user.id, input.reason);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "";
+        const safe = ["پیدا نشد", "قابل رد"].some((part) => message.includes(part));
+        throw new TRPCError({ code: safe ? "PRECONDITION_FAILED" : "INTERNAL_SERVER_ERROR", message: safe ? message : "رد سفارش انجام نشد؛ وضعیت سفارش را دوباره بررسی کن." });
+      }
+    }),
+    manualPaymentReceiptUrl: adminProcedure.input(z.object({
+      requestId: z.number().int().positive(),
+    })).query(async ({ ctx, input }) => {
+      ctx.res.setHeader("Cache-Control", "private, no-store, max-age=0");
+      try {
+        return { url: await getAdminManualPaymentReceiptUrl(input.requestId, ctx.user.id) };
+      } catch {
+        throw new TRPCError({ code: "NOT_FOUND", message: "رسید این سفارش در دسترس نیست." });
+      }
+    }),
   }),
   exams: router({
     catalog: protectedProcedure.query(() => getAssessmentCatalog()),
@@ -313,14 +363,40 @@ export const appRouter = router({
   }),
   billing: router({
     creditStatus: protectedProcedure.query(({ ctx }) => getWeightedCreditStatus(ctx.user.id)),
+    manualCheckoutInfo: protectedProcedure.query(async ({ ctx }) => {
+      ctx.res.setHeader("Cache-Control", "private, no-store, max-age=0");
+      try {
+        return await getManualCheckoutInfo();
+      } catch {
+        return { enabled: false, plans: [], paymentDetails: null };
+      }
+    }),
+    createManualOrder: protectedProcedure.input(z.object({
+      planCode: z.enum(["plus_monthly", "plus_quarterly"]),
+    })).mutation(async ({ ctx, input }) => {
+      try {
+        return await createManualPaymentOrder(ctx.user.id, input.planCode);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "";
+        const safe = ["در انتظار", "فعال نیست", "در دسترس نیست", "۲۴ ساعت", "تنظیمات امن", "فضای خصوصی"].some((part) => message.includes(part));
+        throw new TRPCError({ code: safe ? "PRECONDITION_FAILED" : "INTERNAL_SERVER_ERROR", message: safe ? message : "ساخت سفارش پرداخت انجام نشد." });
+      }
+    }),
+    myManualOrders: protectedProcedure.query(({ ctx }) => getMyManualPaymentOrders(ctx.user.id)),
+    cancelManualOrder: protectedProcedure.input(z.object({
+      requestId: z.number().int().positive(),
+    })).mutation(async ({ ctx, input }) => {
+      try {
+        return await cancelManualPaymentOrder(ctx.user.id, input.requestId);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "";
+        const safe = ["پیدا نشد", "قابل لغو"].some((part) => message.includes(part));
+        throw new TRPCError({ code: safe ? "PRECONDITION_FAILED" : "INTERNAL_SERVER_ERROR", message: safe ? message : "لغو سفارش انجام نشد." });
+      }
+    }),
     checkout: protectedProcedure.input(z.object({ planCode: z.enum(["plus_monthly", "plus_quarterly"]) }))
-      .mutation(async ({ ctx, input }) => {
-        try {
-          return await createZarinpalCheckout(ctx.user.id, input.planCode);
-        } catch (error) {
-          console.error("[Billing] Checkout creation failed:", error);
-          throw new TRPCError({ code: "PRECONDITION_FAILED", message: error instanceof Error ? error.message : "ساخت درخواست پرداخت ممکن نشد." });
-        }
+      .mutation(async (): Promise<{ paymentId: number; redirectUrl: string }> => {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "پرداخت زرین‌پال برای تحصیل‌یار غیرفعال است؛ روش پرداخت دستی پس از تکمیل تنظیمات فعال می‌شود." });
       }),
   }),
   study: router({
