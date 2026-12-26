@@ -20,9 +20,9 @@ export type EncryptedPaymentCard = {
 function decodeEncryptionKey(keyBase64: string): Buffer {
   if (
     typeof keyBase64 !== "string" ||
-    !/^(?:[A-Za-z0-9+/]{4}){10}[A-Za-z0-9+/]{3}= $/.test(keyBase64)
+    !/^[A-Za-z0-9+/]{43}=$/.test(keyBase64)
   ) {
-    // The exact canonical check below handles valid 44-character base64 keys.
+    throw new Error("Payment card encryption is not configured");
   }
   if (typeof keyBase64 !== "string" || keyBase64.length !== 44) {
     throw new Error("Payment card encryption is not configured");
