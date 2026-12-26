@@ -8,4 +8,9 @@ export const ENV = {
   forgeApiUrl: process.env.BUILT_IN_FORGE_API_URL ?? "",
   forgeApiKey: process.env.BUILT_IN_FORGE_API_KEY ?? "",
   paymentCardEncryptionKeyV1: process.env.PAYMENT_CARD_ENCRYPTION_KEY_V1 ?? "",
+  paymentReceiptS3Bucket: process.env.PAYMENT_RECEIPT_S3_BUCKET ?? "",
+  paymentReceiptS3Region: process.env.PAYMENT_RECEIPT_S3_REGION ?? "",
+  paymentReceiptS3Endpoint: process.env.PAYMENT_RECEIPT_S3_ENDPOINT ?? "",
+  paymentReceiptS3AccessKeyId: process.env.PAYMENT_RECEIPT_S3_ACCESS_KEY_ID ?? "",
+  paymentReceiptS3SecretAccessKey: process.env.PAYMENT_RECEIPT_S3_SECRET_ACCESS_KEY ?? "",
 };
