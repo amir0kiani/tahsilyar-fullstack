@@ -216,7 +216,7 @@ export async function getWeightedCreditStatus(userId: number, now = new Date()) 
     .where(and(eq(creditWallets.userId, userId), eq(creditWallets.walletType, "plus"),
       eq(creditWallets.status, "active"), eq(creditEntitlements.status, "active"), gt(creditEntitlements.endsAt, now)))
     .orderBy(asc(creditEntitlements.createdAt)).limit(1);
-  const [cycle] = await db.select().from(freeCreditCycles).where(eq(freeCreditCycles.userId, userId)).limit(1);
+  const [cycle] = await db.select().from(freeCreditCycles).where(eq(freeCreditCycles.userId, userId)).orderBy(desc(freeCreditCycles.startsAt)).limit(1);
   const queuedEntitlements = await db.select().from(creditEntitlements)
     .where(and(eq(creditEntitlements.userId, userId), eq(creditEntitlements.status, "queued")))
     .orderBy(asc(creditEntitlements.createdAt));
