@@ -403,13 +403,13 @@ export const creditLedger = mysqlTable("credit_ledger", {
 
 export const freeCreditCycles = mysqlTable("free_credit_cycles", {
   id: int("id").autoincrement().primaryKey(),
-  userId: int("userId").notNull().unique(),
+  userId: int("userId").notNull(),
   startsAt: timestamp("startsAt").notNull(),
   endsAt: timestamp("endsAt").notNull(),
   activeDaysUsed: int("activeDaysUsed").default(0).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
+}, (table) => ({ userCycleUnique: uniqueIndex("free_credit_cycles_user_start_unique").on(table.userId, table.startsAt) }));
 
 export const freeActiveDays = mysqlTable("free_active_days", {
   id: int("id").autoincrement().primaryKey(),
