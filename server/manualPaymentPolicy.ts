@@ -1,7 +1,7 @@
 export type ManualPaymentStateInput = {
   provider: string;
   paymentStatus: "pending" | "succeeded" | "failed" | "refunded";
-  requestStatus: "awaiting_transfer" | "pending_review" | "approved" | "rejected";
+  requestStatus: "awaiting_transfer" | "pending_review" | "approved" | "rejected" | "cancelled";
   paymentUserId: number;
   requestUserId: number;
   paymentAmountRials: number;
