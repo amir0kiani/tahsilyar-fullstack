@@ -121,7 +121,8 @@ function getReceiptS3Client(): { client: S3Client; bucket: string } {
     !paymentReceiptS3Bucket ||
     !paymentReceiptS3Region ||
     !paymentReceiptS3AccessKeyId ||
-    !paymentReceiptS3SecretAccessKey
+    !paymentReceiptS3SecretAccessKey ||
+    !ENV.paymentReceiptStoragePrivateConfirmed
   ) {
     throw new Error("Private payment receipt storage is not configured");
   }
