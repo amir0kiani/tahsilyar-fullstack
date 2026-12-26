@@ -19,11 +19,11 @@ const tehranDayKey = (date = new Date()) => new Intl.DateTimeFormat("en-CA", {
 
 function addCalendarMonths(date: Date, months: number) {
   const result = new Date(date);
-  const day = result.getDate();
-  result.setDate(1);
-  result.setMonth(result.getMonth() + months);
-  const lastDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
-  result.setDate(Math.min(day, lastDay));
+  const day = result.getUTCDate();
+  result.setUTCDate(1);
+  result.setUTCMonth(result.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0)).getUTCDate();
+  result.setUTCDate(Math.min(day, lastDay));
   return result;
 }
 
@@ -173,6 +173,20 @@ export async function settleAICredits(args: {
       await tx.update(freeActiveDays).set({ status: "active" }).where(eq(freeActiveDays.id, day.id));
       await tx.update(freeCreditCycles).set({ activeDaysUsed: sql`${freeCreditCycles.activeDaysUsed} + 1` })
         .where(and(eq(freeCreditCycles.id, day.cycleId), sql`${freeCreditCycles.activeDaysUsed} < ${FREE_ACTIVE_DAYS}`));
+    }
+    if (wallet.walletType === "plus" && wallet.entitlementId && balanceAfter <= 0 && reservedAfter === 0) {
+      await tx.update(creditEntitlements).set({ status: "expired" }).where(eq(creditEntitlements.id, wallet.entitlementId));
+      await tx.update(creditWallets).set({ status: "expired" }).where(eq(creditWallets.id, wallet.id));
+      const [next] = await tx.select().from(creditEntitlements)
+        .where(and(eq(creditEntitlements.userId, operation.userId), eq(creditEntitlements.status, "queued")))
+        .orderBy(asc(creditEntitlements.createdAt)).limit(1).for("update");
+      if (next) {
+        const activatedAt = new Date();
+        const nextEndsAt = addCalendarMonths(activatedAt, next.durationMonths);
+        await tx.update(creditEntitlements).set({ status: "active", startsAt: activatedAt, endsAt: nextEndsAt })
+          .where(eq(creditEntitlements.id, next.id));
+        await tx.update(creditWallets).set({ status: "active" }).where(eq(creditWallets.entitlementId, next.id));
+      }
     }
     return { settled: true, duplicate: false, actualCredits: actual, balanceCredits: balanceAfter };
   });
