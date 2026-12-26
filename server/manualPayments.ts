@@ -393,7 +393,18 @@ export async function approveManualPayment(requestId: number, adminUserId: numbe
     if (approvalState.kind === "duplicate") {
       return { approved: true, duplicate: true, entitlementId: null };
     }
-    if (!lockedRequest.receiptObjectKey || !lockedRequest.receiptSha256 || !lockedRequest.transferReference) {
+    if (
+      !lockedRequest.receiptObjectKey ||
+      !lockedRequest.receiptSha256 ||
+      !/^[a-f0-9]{64}$/.test(lockedRequest.receiptSha256) ||
+      !lockedRequest.receiptMimeType ||
+      !["image/jpeg", "image/png", "application/pdf"].includes(lockedRequest.receiptMimeType) ||
+      !lockedRequest.receiptSizeBytes ||
+      lockedRequest.receiptSizeBytes <= 0 ||
+      lockedRequest.receiptSizeBytes > 5 * 1024 * 1024 ||
+      !lockedRequest.transferReference ||
+      !lockedRequest.transferredAt
+    ) {
       throw new Error("اطلاعات سفارش یا رسید کامل و معتبر نیست.");
     }
 
