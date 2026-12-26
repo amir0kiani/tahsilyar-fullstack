@@ -490,14 +490,24 @@ export async function rejectManualPayment(requestId: number, adminUserId: number
   });
 }
 
-export async function getAdminManualPaymentReceiptUrl(requestId: number) {
+export async function getAdminManualPaymentReceiptUrl(requestId: number, adminUserId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   const [request] = await db.select({
+    userId: manualPaymentRequests.userId,
     receiptObjectKey: manualPaymentRequests.receiptObjectKey,
   }).from(manualPaymentRequests).where(eq(manualPaymentRequests.id, requestId)).limit(1);
   if (!request?.receiptObjectKey) throw new Error("رسید این سفارش ثبت نشده است.");
-  return createPrivatePaymentReceiptDownloadUrl(request.receiptObjectKey);
+  const url = await createPrivatePaymentReceiptDownloadUrl(request.receiptObjectKey);
+  await db.insert(adminAuditLogs).values({
+    adminUserId,
+    targetUserId: request.userId,
+    action: "manual_payment_receipt_accessed",
+    entityType: "manual_payment_request",
+    entityId: String(requestId),
+    afterData: { access: "signed_download_url_issued" },
+  });
+  return url;
 }
 
 export async function submitManualPaymentReceipt(input: {
