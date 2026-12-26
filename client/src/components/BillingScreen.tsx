@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import {
-  AlertCircle, ArrowDownToLine, CheckCircle2, Clock3, Copy, CreditCard,
+  AlertCircle, CheckCircle2, Clock3, Copy, CreditCard,
   FileImage, LoaderCircle, RefreshCw, ShieldCheck, Upload, XCircle,
 } from "lucide-react";
 
