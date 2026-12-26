@@ -46,6 +46,7 @@ describe("manual payment approval policy", () => {
     expect(() => evaluateManualPaymentApprovalState({ ...base, requestUserId: 8 })).toThrow();
     expect(() => evaluateManualPaymentApprovalState({ ...base, requestAmountRials: 5 })).toThrow();
     expect(() => evaluateManualPaymentApprovalState({ ...base, requestStatus: "rejected" })).toThrow();
+    expect(() => evaluateManualPaymentApprovalState({ ...base, requestStatus: "cancelled" })).toThrow();
   });
 
   it("grants the configured fixed credit amount only for known plans", () => {
