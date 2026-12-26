@@ -23,13 +23,9 @@ import {
   validatePaymentReceipt,
 } from "./paymentReceiptStorage";
 import { advanceCreditEntitlements } from "./creditWallet";
+import { evaluateManualPaymentApprovalState, getManualPlanCreditGrant, isUsableManualEntitlement } from "./manualPaymentPolicy";
 
 type PaidPlanCode = "plus_monthly" | "plus_quarterly";
-const PLAN_CREDITS: Record<PaidPlanCode, number> = {
-  plus_monthly: 1_500_000,
-  plus_quarterly: 4_500_000,
-};
-
 function isPaidPlanCode(value: string): value is PaidPlanCode {
   return value === "plus_monthly" || value === "plus_quarterly";
 }
@@ -334,20 +330,19 @@ export async function approveManualPayment(requestId: number, adminUserId: numbe
       .where(eq(users.id, lockedRequest.userId)).limit(1).for("update");
     if (!user) throw new Error("صاحب سفارش پیدا نشد.");
 
-    if (lockedRequest.status === "approved" && lockedPayment.status === "succeeded") {
+    const approvalState = evaluateManualPaymentApprovalState({
+      provider: lockedPayment.provider,
+      paymentStatus: lockedPayment.status,
+      requestStatus: lockedRequest.status,
+      paymentUserId: lockedPayment.userId,
+      requestUserId: lockedRequest.userId,
+      paymentAmountRials: lockedPayment.amountRials,
+      requestAmountRials: lockedRequest.amountRials,
+    });
+    if (approvalState.kind === "duplicate") {
       return { approved: true, duplicate: true, entitlementId: null };
     }
-    if (lockedRequest.status !== "pending_review" || lockedPayment.status !== "pending") {
-      throw new Error("این سفارش در وضعیت قابل تأیید نیست.");
-    }
-    if (
-      lockedPayment.provider !== "manual_transfer" ||
-      lockedPayment.userId !== lockedRequest.userId ||
-      lockedPayment.amountRials !== lockedRequest.amountRials ||
-      !lockedRequest.receiptObjectKey ||
-      !lockedRequest.receiptSha256 ||
-      !lockedRequest.transferReference
-    ) {
+    if (!lockedRequest.receiptObjectKey || !lockedRequest.receiptSha256 || !lockedRequest.transferReference) {
       throw new Error("اطلاعات سفارش یا رسید کامل و معتبر نیست.");
     }
 
@@ -357,8 +352,7 @@ export async function approveManualPayment(requestId: number, adminUserId: numbe
       !plan ||
       plan.code !== lockedRequest.planCode ||
       !isPaidPlanCode(plan.code) ||
-      plan.durationMonths < 1 ||
-      PLAN_CREDITS[plan.code] <= 0
+      plan.durationMonths < 1
     ) {
       throw new Error("مشخصات پلن سفارش با اطلاعات ثبت‌شده مطابقت ندارد.");
     }
@@ -374,11 +368,16 @@ export async function approveManualPayment(requestId: number, adminUserId: numbe
         eq(creditWallets.status, "active"),
         gt(creditEntitlements.endsAt, now),
       )).orderBy(asc(creditEntitlements.createdAt)).limit(1).for("update");
-    const activeEntitlement = active.find((item) =>
-      item.wallet.balanceCredits > 0 || item.wallet.reservedCredits > 0
-    );
+    const activeEntitlement = active.find((item) => isUsableManualEntitlement({
+      entitlementStatus: item.entitlement.status,
+      walletStatus: item.wallet.status,
+      endsAt: item.entitlement.endsAt,
+      balanceCredits: item.wallet.balanceCredits,
+      reservedCredits: item.wallet.reservedCredits,
+      now,
+    }));
 
-    const grantedCredits = PLAN_CREDITS[plan.code];
+    const grantedCredits = getManualPlanCreditGrant(plan.code);
     const startsAt = activeEntitlement ? null : now;
     const endsAt = activeEntitlement ? null : addCalendarMonths(now, plan.durationMonths);
     const [createdEntitlement] = await tx.insert(creditEntitlements).values({
@@ -448,6 +447,10 @@ export async function rejectManualPayment(requestId: number, adminUserId: number
       .where(eq(manualPaymentRequests.id, requestId)).limit(1).for("update");
     if (!joined) throw new Error("سفارش پرداخت پیدا نشد.");
     const { payment, request } = joined;
+    if (payment.provider !== "manual_transfer" || payment.userId !== request.userId ||
+        payment.amountRials !== request.amountRials) {
+      throw new Error("اطلاعات سفارش یا روش پرداخت با یکدیگر مطابقت ندارند.");
+    }
     if (request.status === "rejected" && payment.status === "failed") {
       return { rejected: true, duplicate: true };
     }
