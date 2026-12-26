@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { startLogin } from "@/const";
+import AdminPayments from "./AdminPayments";
 import { useTheme } from "@/contexts/ThemeContext";
 import {
   Activity, ArrowRight, BookOpenCheck, ClipboardCheck, FileQuestion,
@@ -36,6 +37,7 @@ export default function AdminPanel() {
   const { theme, toggleTheme } = useTheme();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [section, setSection] = useState<"overview" | "payments">("overview");
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
     return () => window.clearTimeout(timer);
@@ -81,7 +83,8 @@ export default function AdminPanel() {
             <span><strong className="block text-lg font-black">تحصیل‌یار</strong><small className="text-xs text-[var(--ink-soft)]">مرکز مدیریت</small></span>
           </a>
           <p className="mb-3 px-3 text-[11px] font-bold text-[var(--ink-soft)]">مدیریت سامانه</p>
-          <div className="flex items-center gap-3 rounded-xl bg-[var(--mint)] px-3 py-3 text-sm font-bold text-[var(--deep)]"><LayoutDashboard size={18}/> پیشخوان</div>
+          <button type="button" onClick={() => setSection("overview")} className={`mb-2 flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold ${section === "overview" ? "bg-[var(--mint)] text-[var(--deep)]" : "text-[var(--ink-soft)] hover:bg-[var(--cream)]"}`}><LayoutDashboard size={18}/> پیشخوان</button>
+          <button type="button" onClick={() => setSection("payments")} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold ${section === "payments" ? "bg-[var(--mint)] text-[var(--deep)]" : "text-[var(--ink-soft)] hover:bg-[var(--cream)]"}`}><CreditCard size={18}/> پرداخت‌ها و اشتراک</button>
           <div className="mt-auto rounded-2xl border border-[var(--line)] p-4">
             <div className="mb-2 flex items-center gap-2 text-xs font-bold"><LockKeyhole size={15}/> دسترسی مدیر</div>
             <p className="text-xs leading-6 text-[var(--ink-soft)]">این بخش فقط با مجوز سمت سرور قابل استفاده است.</p>
@@ -92,16 +95,21 @@ export default function AdminPanel() {
           <header className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--line)] bg-[var(--cream)]/90 px-5 py-4 backdrop-blur md:px-8">
             <div>
               <p className="mb-1 text-[11px] font-bold text-[var(--deep)]">TAHSILYAR · ADMIN</p>
-              <h1 className="text-xl font-black md:text-2xl">پیشخوان مدیریت</h1>
+              <h1 className="text-xl font-black md:text-2xl">{section === "overview" ? "پیشخوان مدیریت" : "مدیریت پرداخت‌های دستی"}</h1>
             </div>
             <div className="flex items-center gap-2">
               <button onClick={() => toggleTheme?.()} className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--line)] bg-[var(--white)]" aria-label="تغییر پوسته">{theme === "dark" ? <Sun size={18}/> : <Moon size={18}/>}</button>
-              <button onClick={() => { void overview.refetch(); void users.refetch(); }} className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--line)] bg-[var(--white)]" aria-label="به‌روزرسانی"><RefreshCw size={17}/></button>
+              <button onClick={() => { if (section === "overview") { void overview.refetch(); void users.refetch(); } }} className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--line)] bg-[var(--white)]" aria-label="به‌روزرسانی"><RefreshCw size={17}/></button>
               <button onClick={() => void auth.logout()} className="hidden items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--white)] px-3 py-2 text-xs font-bold sm:flex"><LogOut size={15}/> خروج</button>
             </div>
           </header>
 
           <div className="space-y-7 p-5 md:p-8">
+            <div className="mb-1 flex gap-2 lg:hidden">
+              <button type="button" onClick={() => setSection("overview")} className={`rounded-xl px-4 py-2 text-sm font-bold ${section === "overview" ? "bg-[var(--deep)] text-white" : "border border-[var(--line)] bg-[var(--white)]"}`}>پیشخوان</button>
+              <button type="button" onClick={() => setSection("payments")} className={`rounded-xl px-4 py-2 text-sm font-bold ${section === "payments" ? "bg-[var(--deep)] text-white" : "border border-[var(--line)] bg-[var(--white)]"}`}>پرداخت‌ها</button>
+            </div>
+            {section === "overview" && <>
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div><h2 className="text-lg font-extrabold">نمای کلی سامانه</h2><p className="mt-1 text-sm text-[var(--ink-soft)]">آمار از پایگاه داده تحصیل‌یار خوانده می‌شود.</p></div>
               <span className="rounded-full border border-[var(--line)] bg-[var(--white)] px-3 py-1.5 text-xs text-[var(--ink-soft)]">نمایش زنده · داده‌های ذخیره‌شده</span>
@@ -143,7 +151,9 @@ export default function AdminPanel() {
                 </table>
               </div>
             </section>
-            <p className="text-center text-[11px] leading-6 text-[var(--ink-soft)]">نسخه نخست پنل مدیریت تحصیل‌یار · عملیات تغییردهنده داده‌ها فعلاً غیرفعال است.</p>
+            <p className="text-center text-[11px] leading-6 text-[var(--ink-soft)]">آمار و اطلاعات از پایگاه داده تحصیل‌یار خوانده می‌شود.</p>
+            </>}
+            {section === "payments" && <AdminPayments />}
           </div>
         </section>
       </div>
