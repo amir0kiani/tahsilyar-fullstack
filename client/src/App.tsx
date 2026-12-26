@@ -177,8 +177,6 @@ function AppShell() {
   const sessionStatusMutation = trpc.study.setSessionCompleted.useMutation();
   const billingQuery = trpc.billing.creditStatus.useQuery(undefined, { enabled: auth.isAuthenticated, retry: false });
   const checkoutMutation = trpc.billing.checkout.useMutation();
-  const claimCreditsMutation = trpc.billing.claimFreeDailyCredits.useMutation({ onSuccess: () => { void billingQuery.refetch(); } });
-  const claimedDateRef = useRef<string | null>(null);
   const deviceDateLabel = getDeviceDateLabel();
   const deviceTimeZone = getDeviceTimeZone();
   const answeredProfile = useMemo(() => plannerSteps.every((_, index) => Boolean(plannerAnswers[index])), [plannerAnswers]);
