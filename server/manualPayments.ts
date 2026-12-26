@@ -26,6 +26,16 @@ import { advanceCreditEntitlements } from "./creditWallet";
 import { evaluateManualPaymentApprovalState, getManualPlanCreditGrant, isUsableManualEntitlement } from "./manualPaymentPolicy";
 
 type PaidPlanCode = "plus_monthly" | "plus_quarterly";
+function addCalendarMonths(from: Date, months: number) {
+  const result = new Date(from);
+  const day = result.getUTCDate();
+  result.setUTCDate(1);
+  result.setUTCMonth(result.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0)).getUTCDate();
+  result.setUTCDate(Math.min(day, lastDay));
+  return result;
+}
+
 function isPaidPlanCode(value: string): value is PaidPlanCode {
   return value === "plus_monthly" || value === "plus_quarterly";
 }
