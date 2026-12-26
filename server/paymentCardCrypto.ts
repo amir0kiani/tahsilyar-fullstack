@@ -5,7 +5,7 @@ const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 const KEY_BYTES = 32;
 const ENVELOPE_VERSION = "v1";
-const CARD_NUMBER_PATTERN = /^\\d{16}$/;
+const CARD_NUMBER_PATTERN = /^\d{16}$/;
 
 export type EncryptedPaymentCard = {
   ciphertext: string;
@@ -24,9 +24,6 @@ function decodeEncryptionKey(keyBase64: string): Buffer {
   ) {
     throw new Error("Payment card encryption is not configured");
   }
-  if (typeof keyBase64 !== "string" || keyBase64.length !== 44) {
-    throw new Error("Payment card encryption is not configured");
-  }
   const key = Buffer.from(keyBase64, "base64");
   if (key.length !== KEY_BYTES || key.toString("base64") !== keyBase64) {
     throw new Error("Payment card encryption is not configured");
@@ -38,7 +35,7 @@ function normalizeAndValidateCardNumber(cardNumber: string): string {
   if (typeof cardNumber !== "string") {
     throw new Error("Invalid card number");
   }
-  const normalized = cardNumber.replace(/[\\s-]/g, "");
+  const normalized = cardNumber.replace(/[\s-]/g, "");
   if (!CARD_NUMBER_PATTERN.test(normalized)) {
     throw new Error("Invalid card number");
   }
