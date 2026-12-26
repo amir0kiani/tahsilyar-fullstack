@@ -382,7 +382,7 @@ export const appRouter = router({
     }),
     myManualOrders: protectedProcedure.query(({ ctx }) => getMyManualPaymentOrders(ctx.user.id)),
     checkout: protectedProcedure.input(z.object({ planCode: z.enum(["plus_monthly", "plus_quarterly"]) }))
-      .mutation(() => {
+      .mutation(async (): Promise<{ paymentId: number; redirectUrl: string }> => {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "پرداخت زرین‌پال برای تحصیل‌یار غیرفعال است؛ روش پرداخت دستی پس از تکمیل تنظیمات فعال می‌شود." });
       }),
   }),
