@@ -43,7 +43,8 @@ const navItems: { id: Screen; label: string; icon: IconName }[] = [
   { id: "companion", label: "همراه", icon: "auto_awesome" },
   { id: "progress", label: "پیشرفت", icon: "insights" },
   { id: "schedule", label: "برنامه درسی", icon: "calendar_month" },
-  { id: "profile", label: "حساب من", icon: "person" },\n  { id: "billing", label: "اشتراک و اعتبار", icon: "account_balance_wallet" },
+  { id: "profile", label: "حساب من", icon: "person" },
+  { id: "billing", label: "اشتراک و اعتبار", icon: "account_balance_wallet" },
 ];
 
 const commonSubjects = ["فارسی و نگارش", "عربی", "دین و زندگی", "زبان انگلیسی"];
