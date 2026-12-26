@@ -81,7 +81,7 @@ export function createPaymentReceiptObjectKey(
 }
 
 function assertServerGeneratedReceiptKey(objectKey: string): void {
-  if (!/^payment-receipts\\/[1-9]\\d*\\/[1-9]\\d*\\/[0-9a-f-]{36}\\.(?:jpg|png|pdf)$/.test(objectKey)) {
+  if (!new RegExp("^payment-receipts/[1-9][0-9]*/[1-9][0-9]*/[0-9a-f-]{36}[.](?:jpg|png|pdf)$").test(objectKey)) {
     throw new Error("Invalid receipt object key");
   }
 }
