@@ -9,7 +9,7 @@ import { TRPCError } from "@trpc/server";
 import { addConversationMessage, createStudyPlan, getLatestStudyPlan, getStudyPlanById, getOrCreateConversation, getRecentConversationMessages, getStudentProfile, getStudentContextSnapshot, setStudySessionCompleted, upsertStudentProfile, clearConversation, saveExamAttempt, getExamHistory, getAcademicMastery, getAssessmentCatalog, getAssessmentQuestions, getStudentLessonProgress, setStudentLessonProgress, getAdminOverview, getAdminUsers } from "./db";
 import { buildStudentContext } from "./aiContext";
 import { claimFreeDailyCredits, consumeQuotaForUser, getFreeDailyCreditStatus, refundQuotaForUser } from "./monetization";
-import { createZarinpalCheckout } from "./zarinpal";
+import { createZarinpalCheckout } from "./zarinpal";\nimport { getWeightedCreditStatus } from "./creditWallet";
 
 const chatMessageSchema = z.object({
   role: z.enum(["user", "assistant"]),
