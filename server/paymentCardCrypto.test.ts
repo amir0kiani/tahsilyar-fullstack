@@ -30,6 +30,13 @@ describe("payment card encryption", () => {
     expect(decryptPaymentCardNumber(encrypted.ciphertext, key, 1)).toBe(validCard);
   });
 
+  it("normalizes Persian and Arabic digits before validating", () => {
+    const persian = "۴۱۱۱۱۱۱۱۱۱۱۱۱۱۱۱";
+    const arabic = "٤١١١١١١١١١١١١١١١";
+    expect(decryptPaymentCardNumber(encryptPaymentCardNumber(persian, key).ciphertext, key, 1)).toBe(validCard);
+    expect(decryptPaymentCardNumber(encryptPaymentCardNumber(arabic, key).ciphertext, key, 1)).toBe(validCard);
+  });
+
   it("rejects malformed numbers and invalid Luhn checksums", () => {
     expect(() => encryptPaymentCardNumber("1234", key)).toThrow("Invalid card number");
     expect(() => encryptPaymentCardNumber("4111111111111112", key)).toThrow(
