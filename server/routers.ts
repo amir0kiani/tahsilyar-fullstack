@@ -312,6 +312,7 @@ export const appRouter = router({
     })).mutation(async ({ ctx, input }) => upsertStudentProfile({ userId: ctx.user.id, name: input.name, email: input.email ?? ctx.user.email ?? undefined, answers: input.answers })),
   }),
   billing: router({
+    creditStatus: protectedProcedure.query(({ ctx }) => getWeightedCreditStatus(ctx.user.id)),
     checkout: protectedProcedure.input(z.object({ planCode: z.enum(["plus_monthly", "plus_quarterly"]) }))
       .mutation(async ({ ctx, input }) => {
         try {
