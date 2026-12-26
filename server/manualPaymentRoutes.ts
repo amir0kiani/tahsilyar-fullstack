@@ -18,6 +18,7 @@ export function registerManualPaymentRoutes(app: Express) {
         return;
       }
 
+      res.setHeader("Cache-Control", "private, no-store, max-age=0");
       if (user.isCron || user.id <= 0) {
         res.status(403).json({ error: "این درخواست مجاز نیست." });
         return;
