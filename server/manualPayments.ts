@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import {
   adminAuditLogs,
   creditEntitlements,
@@ -20,6 +20,7 @@ import {
   deletePrivatePaymentReceipt,
   isPrivatePaymentReceiptStorageConfigured,
   uploadPrivatePaymentReceipt,
+  validatePaymentReceipt,
 } from "./paymentReceiptStorage";
 import { advanceCreditEntitlements } from "./creditWallet";
 
@@ -199,14 +200,29 @@ export async function createManualPaymentOrder(userId: number, planCode: PaidPla
   assertPaymentInfrastructureReady();
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
-  const [settings] = await db.select({ isEnabled: paymentSettings.isEnabled })
-    .from(paymentSettings).where(eq(paymentSettings.id, 1)).limit(1);
-  if (settings?.isEnabled !== 1) throw new Error("پرداخت کارت‌به‌کارت در حال حاضر فعال نیست.");
-
   return db.transaction(async (tx) => {
     const [user] = await tx.select({ id: users.id }).from(users)
       .where(eq(users.id, userId)).limit(1).for("update");
     if (!user) throw new Error("User account not found");
+
+    const [settings] = await tx.select().from(paymentSettings)
+      .where(eq(paymentSettings.id, 1)).limit(1).for("update");
+    if (settings?.isEnabled !== 1) throw new Error("پرداخت کارت‌به‌کارت در حال حاضر فعال نیست.");
+    decryptPaymentCardNumber(
+      settings.cardNumberEncrypted,
+      ENV.paymentCardEncryptionKeyV1,
+      settings.encryptionKeyVersion,
+    );
+
+    const [recent] = await tx.select({ count: sql<number>`count(*)` })
+      .from(manualPaymentRequests)
+      .where(and(
+        eq(manualPaymentRequests.userId, userId),
+        gt(manualPaymentRequests.createdAt, new Date(Date.now() - 24 * 60 * 60 * 1000)),
+      ));
+    if (Number(recent?.count ?? 0) >= 5) {
+      throw new Error("در ۲۴ ساعت گذشته تعداد سفارش‌های مجاز را ثبت کرده‌ای؛ کمی بعد دوباره تلاش کن.");
+    }
 
     const [existing] = await tx.select().from(manualPaymentRequests)
       .where(and(
@@ -493,7 +509,8 @@ export async function submitManualPaymentReceipt(input: {
     throw new Error("این سفارش برای ارسال رسید در دسترس نیست.");
   }
 
-  const objectKey = createPaymentReceiptObjectKey(input.userId, request.id, input.mimeType as any);
+  const validatedInput = validatePaymentReceipt(input.body, input.mimeType);
+  const objectKey = createPaymentReceiptObjectKey(input.userId, request.id, validatedInput.mimeType);
   const receipt = await uploadPrivatePaymentReceipt({
     objectKey,
     body: input.body,
