@@ -368,7 +368,6 @@ export const appRouter = router({
         const needsAI = !(requestsPlanUpdate && Object.keys(profileAnswers).length < 7);
         // All AI requests are metered by actual provider token usage in invokeMeteredLLM.
         // Persist only after quota admission so denied requests do not leave unanswered user messages.
-        if (conversation) await addConversationMessage({ conversationId: conversation.id, userId: ctx.user.id, role: "user", content: input.message });
         if (requestsPlanUpdate && Object.keys(profileAnswers).length < 7) {
           assistantText = "برای ساخت یا اصلاح برنامهٔ دقیق، ابتدا باید اطلاعات تحصیلی‌ات را کامل کنی. پایه و رشته، زمان مطالعه، دروس اولویت‌دار، هدف و امتحان پیش‌رو را در بخش برنامه‌ریزی ثبت کن.";
         } else if (requestsPlanUpdate) {
@@ -466,6 +465,7 @@ export const appRouter = router({
           responseModel = response.model;
         }
 
+        if (conversation) await addConversationMessage({ conversationId: conversation.id, userId: ctx.user.id, role: "user", content: input.message });
         if (conversation) await addConversationMessage({ conversationId: conversation.id, userId: ctx.user.id, role: "assistant", content: assistantText });
         return { text: assistantText, model: responseModel, plan: updatedPlan };
       }),
