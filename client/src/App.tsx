@@ -308,7 +308,7 @@ function BillingScreen({ status, isLoading, isCheckoutPending, onBuy, onRefresh 
   status?: {
     isPlus: boolean; planCode: string | null; balanceCredits: number; reservedCredits: number;
     availableCredits: number; freeActiveDaysUsed: number; freeActiveDaysRemaining: number;
-    freeCycleEndsAt: Date | string | null; entitlementEndsAt: Date | string | null;
+    freeCycleEndsAt: Date | string | null; entitlementEndsAt: Date | string | null; queuedEntitlements: Array<{ planCode: string; durationMonths: number; grantedCredits: number; purchasedAt: Date | string }>;
   };
   isLoading: boolean; isCheckoutPending: boolean;
   onBuy: (code: "plus_monthly" | "plus_quarterly") => void; onRefresh: () => void;
@@ -327,6 +327,7 @@ function BillingScreen({ status, isLoading, isCheckoutPending, onBuy, onRefresh 
           <span>روزهای فعال رایگان باقی‌مانده: {(status?.freeActiveDaysRemaining ?? 7).toLocaleString("fa-IR")} از ۷</span>
           <span>پایان چرخه رایگان: {formatDate(status?.freeCycleEndsAt)}</span>
           {status?.isPlus && <span>پایان اشتراک فعال: {formatDate(status.entitlementEndsAt)}</span>}
+          {!!status?.queuedEntitlements?.length && <span>اشتراک‌های در صف: {status.queuedEntitlements.map((item) => `${item.planCode === "plus_monthly" ? "ماهانه" : "سه‌ماهه"} · ${item.grantedCredits.toLocaleString("fa-IR")} اعتبار`).join("، ")}</span>}
         </div>
       </div>
     </section>
