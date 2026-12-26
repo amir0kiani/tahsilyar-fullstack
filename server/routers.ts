@@ -8,8 +8,49 @@ import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_
 import { TRPCError } from "@trpc/server";
 import { addConversationMessage, createStudyPlan, getLatestStudyPlan, getStudyPlanById, getOrCreateConversation, getRecentConversationMessages, getStudentProfile, getStudentContextSnapshot, setStudySessionCompleted, upsertStudentProfile, clearConversation, saveExamAttempt, getExamHistory, getAcademicMastery, getAssessmentCatalog, getAssessmentQuestions, getStudentLessonProgress, setStudentLessonProgress, getAdminOverview, getAdminUsers } from "./db";
 import { buildStudentContext } from "./aiContext";
-import { claimFreeDailyCredits, consumeQuotaForUser, getFreeDailyCreditStatus, refundQuotaForUser } from "./monetization";
+
 import { createZarinpalCheckout } from "./zarinpal";\nimport { getWeightedCreditStatus } from "./creditWallet";
+
+
+async function invokeMeteredLLM(userId: number, featureKey: MeteredFeature, params: Parameters<typeof invokeLLM>[0]) {
+  const serializedMessages = JSON.stringify(params.messages ?? []);
+  const estimatedInputTokens = Math.max(1, Math.ceil(serializedMessages.length / 3.2));
+  const maxOutputTokens = params.maxTokens ?? params.max_tokens ?? 4096;
+  let reservation: Awaited<ReturnType<typeof reserveAICredits>>;
+  try {
+    reservation = await reserveAICredits({
+      userId, featureKey, estimatedInputTokens, maxOutputTokens,
+      model: params.model ?? "configured-model",
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    const userMessage = message === "FREE_ACTIVE_DAYS_EXHAUSTED"
+      ? "۷ روز فعال رایگان این چرخه را استفاده کرده‌ای. برای ادامه، اشتراک پلاس تهیه کن."
+      : message === "INSUFFICIENT_AI_CREDITS"
+        ? "اعتبار کافی برای اجرای این درخواست وجود ندارد. اشتراک یا موجودی اعتبارت را بررسی کن."
+        : "رزرو اعتبار انجام نشد؛ لطفاً وضعیت کیف اعتبارت را بررسی کن.";
+    throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: userMessage });
+  }
+  try {
+    const response = await invokeLLM(params);
+    const usage = response.usage as Record<string, unknown> | undefined;
+    const inputTokens = Number(usage?.prompt_tokens ?? usage?.input_tokens ?? 0);
+    const outputTokens = Number(usage?.completion_tokens ?? usage?.output_tokens ?? 0);
+    if (!Number.isSafeInteger(inputTokens) || !Number.isSafeInteger(outputTokens) || inputTokens < 0 || outputTokens < 0 || (!inputTokens && !outputTokens)) {
+      await markAICreditOperationUnknown(reservation.operationKey, "missing_or_invalid_usage");
+      throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "پاسخ مدل دریافت شد، اما اطلاعات مصرف توکن قابل تأیید نبود؛ اعتبار تا بررسی وضعیت رزرو می‌ماند." });
+    }
+    await settleAICredits({ operationKey: reservation.operationKey, inputTokens, outputTokens, model: response.model });
+    return response;
+  } catch (error) {
+    if (error instanceof TRPCError && error.message.includes("اطلاعات مصرف توکن")) throw error;
+    const message = error instanceof Error ? error.message : "";
+    const definiteReject = /LLM invoke failed: 4(00|01|03|04|22|29)\b/.test(message);
+    if (definiteReject) await releaseAICreditReservation(reservation.operationKey, "provider_rejected");
+    else await markAICreditOperationUnknown(reservation.operationKey, "provider_outcome_unknown");
+    throw error;
+  }
+}
 
 const chatMessageSchema = z.object({
   role: z.enum(["user", "assistant"]),
@@ -325,13 +366,7 @@ export const appRouter = router({
         const requestsPlanUpdate = isPlanUpdateRequest(input.message, history);
         const studentContext = await loadStudentContext(ctx.user.id, input.answers, storedProfileAnswers, requestsPlanUpdate ? "plan_update" : "chat", input.message);
         const needsAI = !(requestsPlanUpdate && Object.keys(profileAnswers).length < 7);
-        const quotaFeature = requestsPlanUpdate ? "plan_update" : "chat_message";
-        let quotaWasPaid = false;
-        if (needsAI) {
-          const quota = await consumeQuotaForUser(ctx.user.id, quotaFeature);
-          quotaWasPaid = quota.paid;
-          if (!quota.allowed) { const message = quota.paid ? (quota.reason === "monthly_limit" ? "سهمیه ماهانه این قابلیت در اشتراک پلاس به پایان رسیده است." : "سهمیه این قابلیت برای اشتراک فعال تنظیم نشده است؛ لطفاً با پشتیبانی تماس بگیر.") : (quota.reason === "daily_limit" ? "اعتبار امروز این قابلیت تمام شده است." : "اعتبار رایگان امروزت فعال نیست یا هفت نوبت این ماه را استفاده کرده‌ای. برای ادامه، اشتراک پلاس را فعال کن."); throw new TRPCError({ code: "TOO_MANY_REQUESTS", message }); }
-        }
+        // All AI requests are metered by actual provider token usage in invokeMeteredLLM.
         // Persist only after quota admission so denied requests do not leave unanswered user messages.
         if (conversation) await addConversationMessage({ conversationId: conversation.id, userId: ctx.user.id, role: "user", content: input.message });
         if (requestsPlanUpdate && Object.keys(profileAnswers).length < 7) {
@@ -348,7 +383,7 @@ export const appRouter = router({
             const currentPlanContext = currentPlan && !studentContext.contextText.includes(cleanContext(currentPlan.title, 120))
               ? `برنامهٔ فعلی ذخیره‌شده:\n${formatPlanForChat(currentPlan)}`
               : "";
-            const planResponse = await invokeLLM({
+            const planResponse = await invokeMeteredLLM(ctx.user.id, requestsPlanUpdate ? "plan_update" : "chat_message", {
               model: "gemini-3-flash-preview",
               messages: [
                 {
@@ -398,7 +433,7 @@ export const appRouter = router({
             assistantText = formatPlanForChat(savedPlan);
             responseModel = planResponse.model;
           } catch (error) {
-            await refundQuotaForUser(ctx.user.id, "plan_update", quotaWasPaid);
+            
             if (error instanceof TRPCError) throw error;
             console.error("[Study] Could not generate and persist the chat plan:", error);
             throw new TRPCError({
@@ -409,7 +444,7 @@ export const appRouter = router({
         } else {
           let response;
           try {
-            response = await invokeLLM({
+            response = await invokeMeteredLLM(ctx.user.id, "chat_message", {
             model: "gemini-3-flash-preview",
             messages: [
               {
@@ -422,7 +457,7 @@ export const appRouter = router({
             maxTokens: 5000,
             });
           } catch (error) {
-            await refundQuotaForUser(ctx.user.id, "chat_message", quotaWasPaid);
+            
             throw error;
           }
           logAIUsage("chat", response, studentContext.contextChars);
@@ -443,13 +478,11 @@ export const appRouter = router({
         planRange: z.enum(["today", "tomorrow", "week"]).default("week"),
       }))
       .mutation(async ({ input, ctx }) => {
-        const quota = await consumeQuotaForUser(ctx.user.id, "plan_generate");
-        if (!quota.allowed) { const message = quota.paid ? (quota.reason === "monthly_limit" ? "سهمیه ماهانه تولید برنامه در اشتراک پلاس به پایان رسیده است." : "سهمیه تولید برنامه برای اشتراک فعال تنظیم نشده است؛ لطفاً با پشتیبانی تماس بگیر.") : "اعتبار تولید برنامه امروزت تمام شده یا اعتبار رایگان این ماه در دسترس نیست. برای ادامه، اشتراک پلاس را فعال کن."; throw new TRPCError({ code: "TOO_MANY_REQUESTS", message }); }
         try {
           const existingProfile = await getStudentProfile(ctx.user.id);
           await upsertStudentProfile({ userId: ctx.user.id, name: input.answers["نام"]?.trim() || existingProfile?.name || ctx.user.name || undefined, email: existingProfile?.email ?? ctx.user.email ?? undefined, answers: input.answers });
         } catch (error) {
-          await refundQuotaForUser(ctx.user.id, "plan_generate", quota.paid);
+          
           console.error("[Study] Could not persist profile before planning:", error);
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "ذخیرهٔ اطلاعات تحصیلی انجام نشد؛ لطفاً دوباره تلاش کن." });
         }
@@ -458,7 +491,7 @@ export const appRouter = router({
         const studentContext = await loadStudentContext(ctx.user.id, input.answers, undefined, "plan_generate");
         let response;
         try {
-          response = await invokeLLM({
+          response = await invokeMeteredLLM(ctx.user.id, "plan_generate", {
           model: "gemini-3-flash-preview",
           messages: [
             {
