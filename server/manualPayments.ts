@@ -304,12 +304,15 @@ export async function approveManualPayment(requestId: number, adminUserId: numbe
   await advanceCreditEntitlements(preview.userId, now);
 
   return db.transaction(async (tx) => {
-    const [payment] = await tx.select().from(payments)
+    const [joined] = await tx.select({
+      payment: payments,
+      request: manualPaymentRequests,
+    }).from(payments)
       .innerJoin(manualPaymentRequests, eq(manualPaymentRequests.paymentId, payments.id))
       .where(eq(manualPaymentRequests.id, requestId)).limit(1).for("update");
-    if (!payment) throw new Error("سفارش پرداخت پیدا نشد.");
-    const lockedPayment = payment.payments;
-    const lockedRequest = payment.manual_payment_requests;
+    if (!joined) throw new Error("سفارش پرداخت پیدا نشد.");
+    const lockedPayment = joined.payment;
+    const lockedRequest = joined.request;
 
     const [user] = await tx.select({ id: users.id }).from(users)
       .where(eq(users.id, lockedRequest.userId)).limit(1).for("update");
