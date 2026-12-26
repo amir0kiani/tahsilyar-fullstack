@@ -9,10 +9,13 @@ describe("two-state question verification", () => {
   });
   it("counts a verified question only when its reference can be checked", () => {
     expect(isQuestionEligibleForBank({ verificationStatus: "verified", sourceTitle: "کتاب درسی ریاضیات گسسته دوازدهم", sourceUrl: "https://example.edu/textbook.pdf", reviewerNote: "پاسخ با متن مرجع تطبیق داده شد." })).toBe(true);
+    expect(isQuestionEligibleForBank({ verificationStatus: "verified", sourceTitle: "کتاب درسی", sourceQuestionNumber: "سؤال ۱۲", reviewerNote: "با اصل سؤال تطبیق شد." })).toBe(true);
   });
-  it("rejects verified-looking records with missing evidence", () => {
+  it("rejects verified-looking records with missing or non-specific evidence", () => {
     expect(isQuestionEligibleForBank({ verificationStatus: "verified", sourceTitle: "منبع نامشخص", reviewerNote: "بازبینی شده" })).toBe(false);
     expect(isQuestionEligibleForBank({ verificationStatus: "verified", sourceTitle: "کتاب درسی", sourceUrl: "https://example.edu/book.pdf" })).toBe(false);
+    expect(isQuestionEligibleForBank({ verificationStatus: "verified", sourceTitle: "کتاب درسی", sourceQuestionNumber: "درس ۳؛ گزیده ۱ (شماره اصلی در فایل گردآوری‌شده مشخص نشده)", reviewerNote: "بازبینی شده" })).toBe(false);
+    expect(isQuestionEligibleForBank({ verificationStatus: "verified", sourceTitle: "کتاب درسی", reviewerNote: "بازبینی شده", verifiedAt: new Date() })).toBe(false);
   });
   it("keeps sample-authored practice visible without counting it toward coverage", () => {
     const sample = { sourceStatus: "sample-authored", verificationStatus: "pending_review", sourceTitle: "تمرین نمونه", reviewerNote: "نمونه اولیه" };
