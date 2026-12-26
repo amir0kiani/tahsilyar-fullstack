@@ -2,6 +2,7 @@ import { trpc } from "@/lib/trpc";
 import AdminPanel from "@/admin/AdminPanel";
 import AcademicLearningHub from "@/components/AcademicLearningHub";
 import ExamCenter from "@/components/ExamCenter";
+import BillingScreen from "@/components/BillingScreen";
 import { startLogin } from "@/const";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -177,7 +178,6 @@ function AppShell() {
   const planMutation = trpc.study.generatePlan.useMutation();
   const sessionStatusMutation = trpc.study.setSessionCompleted.useMutation();
   const billingQuery = trpc.billing.creditStatus.useQuery(undefined, { enabled: auth.isAuthenticated, retry: false });
-  const checkoutMutation = trpc.billing.checkout.useMutation();
   const deviceDateLabel = getDeviceDateLabel();
   const deviceTimeZone = getDeviceTimeZone();
   const answeredProfile = useMemo(() => plannerSteps.every((_, index) => Boolean(plannerAnswers[index])), [plannerAnswers]);
@@ -216,14 +216,6 @@ function AppShell() {
     setMessages(chatHistoryQuery.data.map((message) => ({ from: message.role === "assistant" ? "bot" : "user", text: message.content })));
   }, [chatHistoryQuery.data]);
   const showToast = (text: string) => { setToast(text); window.setTimeout(() => setToast(""), 2400); };
-  const startCheckout = async (planCode: "plus_monthly" | "plus_quarterly") => {
-    try {
-      const result = await checkoutMutation.mutateAsync({ planCode });
-      window.location.assign(result.redirectUrl);
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "شروع پرداخت ممکن نشد.");
-    }
-  };
   const navigate = (next: Screen) => { setScreen(next); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const currentPlanner = plannerSteps[plannerStep];
 
@@ -299,53 +291,11 @@ function AppShell() {
       {screen === "companion" && <CompanionScreen step={plannerStep} current={currentPlanner} answers={plannerAnswers} answered={answeredProfile} messages={messages} chatInput={chatInput} planRange={planRange} onPlanRangeChange={setPlanRange} onChatInput={setChatInput} onSendMessage={sendMessage} isSending={chatMutation.isPending} onAnswer={(answer) => { if (answer) setPlannerAnswers((old) => ({ ...old, [plannerStep]: answer })); else if (plannerStep > 0) setPlannerStep((step) => step - 1); }} onNext={(answer?: string) => handlePlannerNext(answer)} isGenerating={planMutation.isPending} newPlanMode={newPlanMode} onStartNewPlan={() => setNewPlanMode(true)} onCancelNewPlan={() => setNewPlanMode(false)} onGeneratedNewPlan={(plan, answers) => { setGeneratedPlan(plan); setPlannerAnswers(answers); setNewPlanMode(false); setScreen("schedule"); showToast("برنامهٔ جدید در تب برنامهٔ درسی ذخیره شد."); }} onClearChat={() => { clearChatMutation.mutate(undefined, { onSuccess: () => { setMessages([]); showToast("چت قدیمی حذف شد."); }, onError: () => showToast("حذف چت انجام نشد؛ دوباره تلاش کن.") }); }} isClearingChat={clearChatMutation.isPending} />}
       {screen === "progress" && <ProgressScreen plan={generatedPlan} completed={completed} answers={user.answers} />}
       {screen === "schedule" && <ScheduleScreen plan={generatedPlan} completed={completed} onToggle={toggleSession} showToast={showToast} deviceDate={deviceDateLabel} onAddCalendar={addCurrentPlanToCalendar} />}
-      {screen === "billing" && <BillingScreen status={billingQuery.data} isLoading={billingQuery.isLoading} isCheckoutPending={checkoutMutation.isPending} onBuy={(code) => void startCheckout(code)} onRefresh={() => void billingQuery.refetch()} />}
+      {screen === "billing" && <BillingScreen />}
       {screen === "profile" && <ProfileScreen user={user} completed={completed} onUpdateUser={(updated) => setUser(updated)} onLogout={() => { void auth.logout(); setUser(null); setGeneratedPlan(null); setPlannerAnswers({}); setCompleted([]); setMessages([]); }} showToast={showToast} />}
     </div><nav className="bottom-nav">{navItems.map((item) => <button key={item.id} className={screen === item.id ? "active" : ""} onClick={() => navigate(item.id)}><Icon name={item.icon} size={22} filled={screen === item.id} /><span>{item.label}</span></button>)}</nav></main>{toast && <div className="toast"><Icon name="check_circle" size={19} filled />{toast}</div>}</div>;
 }
 
-
-function BillingScreen({ status, isLoading, isCheckoutPending, onBuy, onRefresh }: {
-  status?: {
-    isPlus: boolean; planCode: string | null; balanceCredits: number; reservedCredits: number;
-    availableCredits: number; freeActiveDaysUsed: number; freeActiveDaysRemaining: number;
-    freeCycleEndsAt: Date | string | null; entitlementEndsAt: Date | string | null; queuedEntitlements: Array<{ planCode: string; durationMonths: number; grantedCredits: number; purchasedAt: Date | string }>;
-  };
-  isLoading: boolean; isCheckoutPending: boolean;
-  onBuy: (code: "plus_monthly" | "plus_quarterly") => void; onRefresh: () => void;
-}) {
-  const formatDate = (value: Date | string | null | undefined) => value
-    ? new Intl.DateTimeFormat("fa-IR", { dateStyle: "long" }).format(new Date(value))
-    : "—";
-  return <div className="screen profile-screen" dir="rtl">
-    <div className="section-heading"><div><p className="eyebrow">مدیریت حساب</p><h1>اشتراک و اعتبار</h1></div><button className="text-button" onClick={onRefresh}>به‌روزرسانی</button></div>
-    <section className="billing-checkout-card">
-      <div className="billing-checkout-copy"><span className="billing-eyebrow">{status?.isPlus ? "اشتراک پلاس" : "نسخه رایگان"}</span>
-        <h2>{status?.isPlus ? "اعتبار پلاس" : "کیف اعتبار رایگان"}</h2>
-        <p>{isLoading ? "در حال دریافت وضعیت اعتبار..." : `${(status?.availableCredits ?? 0).toLocaleString("fa-IR")} واحد اعتبار وزنی قابل استفاده`}</p>
-        <div className="plus-quota-list">
-          <span>اعتبار رزروشده: {(status?.reservedCredits ?? 0).toLocaleString("fa-IR")}</span>
-          <span>روزهای فعال رایگان باقی‌مانده: {(status?.freeActiveDaysRemaining ?? 7).toLocaleString("fa-IR")} از ۷</span>
-          <span>پایان چرخه رایگان: {formatDate(status?.freeCycleEndsAt)}</span>
-          {status?.isPlus && <span>پایان اشتراک فعال: {formatDate(status.entitlementEndsAt)}</span>}
-          {!!status?.queuedEntitlements?.length && <span>اشتراک‌های در صف: {status.queuedEntitlements.map((item) => `${item.planCode === "plus_monthly" ? "ماهانه" : "سه‌ماهه"} · ${item.grantedCredits.toLocaleString("fa-IR")} اعتبار`).join("، ")}</span>}
-        </div>
-      </div>
-    </section>
-    <div className="section-heading compact-heading"><div><p className="eyebrow">طرح‌های اشتراک</p><h2>اعتبار بیشتر، دسترسی پایدارتر</h2></div></div>
-    <div className="dashboard-grid">
-      <article className="today-card card"><div className="card-head"><span className="soft-icon mint"><Icon name="bolt" size={20}/></span><span className="status-tag">ماهانه</span></div>
-        <h3>۱٬۵۰۰٬۰۰۰ واحد اعتبار وزنی</h3><div className="today-stat"><strong>۱۸۹٬۰۰۰</strong><span>تومان / یک ماه</span></div>
-        <button className="primary-button" disabled={isCheckoutPending} onClick={() => onBuy("plus_monthly")}>خرید اشتراک ماهانه</button>
-      </article>
-      <article className="today-card card"><div className="card-head"><span className="soft-icon blue"><Icon name="bolt" size={20}/></span><span className="status-tag">سه‌ماهه</span></div>
-        <h3>۴٬۵۰۰٬۰۰۰ واحد اعتبار وزنی</h3><div className="today-stat"><strong>۵۰۹٬۰۰۰</strong><span>تومان / سه ماه</span></div>
-        <button className="primary-button" disabled={isCheckoutPending} onClick={() => onBuy("plus_quarterly")}>خرید اشتراک سه‌ماهه</button>
-      </article>
-    </div>
-    <p className="muted-label">اعتبار خروجی هوش مصنوعی با ضریب ۵ و اعتبار ورودی با ضریب ۱ محاسبه می‌شود. اعتبار اضافه قابل خرید نیست. اشتراک جدید در صورت فعال بودن اشتراک قبلی در صف قرار می‌گیرد.</p>
-  </div>;
-}
 
 function EmptyState({ icon = "event_note", title, description, action, onAction }: { icon?: IconName; title: string; description: string; action?: string; onAction?: () => void }) {
   return <div className="empty-state card"><span className="empty-state-icon"><Icon name={icon} size={28} /></span><h3>{title}</h3><p>{description}</p>{action && onAction && <button className="primary-button" onClick={onAction}>{action}<Icon name="arrow_back" size={17} /></button>}</div>;
