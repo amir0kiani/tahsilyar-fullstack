@@ -26,7 +26,7 @@ export function isQuestionEligibleForBank(question: QuestionProvenanceFields): b
   if (!normalized.sourceTitle?.trim() || !normalized.reviewerNote?.trim()) return false;
   const hasUrl = Boolean(normalized.sourceUrl?.trim());
   const reference = normalized.sourceQuestionNumber?.trim() ?? "";
-  const hasSpecificNumberedReference = /[0-9۰-۹]/u.test(reference) && !/گزیده|شماره اصلی.*مشخص نیست/iu.test(reference);
+  const hasSpecificNumberedReference = /[0-9۰-۹]/.test(reference) && !/گزیده|شماره اصلی.*مشخص نیست/i.test(reference);
   return hasUrl || hasSpecificNumberedReference;
 }
 
