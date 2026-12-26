@@ -8,6 +8,7 @@ import {
   creditWallets,
 } from "../drizzle/schema";
 import { getDb } from "./db";
+import { advanceCreditEntitlements } from "./creditWallet";
 
 const ZARINPAL_API_BASE = (process.env.ZARINPAL_API_BASE_URL ?? "https://payment.zarinpal.com/pg/v4").replace(/\/$/, "");
 const MERCHANT_ID = process.env.ZARINPAL_MERCHANT_ID ?? "";
@@ -157,6 +158,7 @@ export function registerZarinpalRoutes(app: Express) {
         return;
       }
 
+      await advanceCreditEntitlements(payment.userId);
       await db.transaction(async (tx) => {
         const [lockedPayment] = await tx.select().from(payments)
           .where(eq(payments.id, payment.id)).limit(1).for("update");
