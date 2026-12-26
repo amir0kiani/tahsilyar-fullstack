@@ -3,6 +3,13 @@ import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
 
 const invokeLLMMock = vi.hoisted(() => vi.fn());
+const creditMocks = vi.hoisted(() => ({
+  getWeightedCreditStatus: vi.fn(),
+  reserveAICredits: vi.fn(),
+  settleAICredits: vi.fn(),
+  releaseAICreditReservation: vi.fn(),
+  markAICreditOperationUnknown: vi.fn(),
+}));
 const dbMocks = vi.hoisted(() => ({
   getStudentProfile: vi.fn(),
   getOrCreateConversation: vi.fn(),
@@ -20,12 +27,7 @@ const dbMocks = vi.hoisted(() => ({
 
 vi.mock("./_core/llm", () => ({ invokeLLM: invokeLLMMock }));
 vi.mock("./db", () => dbMocks);
-vi.mock("./monetization", () => ({
-  claimFreeDailyCredits: vi.fn(),
-  consumeQuotaForUser: vi.fn().mockResolvedValue({ allowed: true, paid: true, remaining: null }),
-  getFreeDailyCreditStatus: vi.fn(),
-  refundQuotaForUser: vi.fn(),
-}));
+vi.mock("./creditWallet", () => creditMocks);
 
 const authenticatedUser = {
   id: 42,
@@ -58,6 +60,13 @@ const completeAnswers = {
 describe("study AI procedures", () => {
   beforeEach(() => {
     invokeLLMMock.mockReset();
+    creditMocks.getWeightedCreditStatus.mockReset();
+    creditMocks.reserveAICredits.mockReset().mockResolvedValue({
+      operationKey: "test-operation", operationId: 1, walletId: 1, freeDayId: null, reservedCredits: 25_000,
+    });
+    creditMocks.settleAICredits.mockReset().mockResolvedValue({ settled: true, duplicate: false, actualCredits: 350 });
+    creditMocks.releaseAICreditReservation.mockReset().mockResolvedValue({ released: true });
+    creditMocks.markAICreditOperationUnknown.mockReset().mockResolvedValue(undefined);
     dbMocks.getStudentProfile.mockReset();
     dbMocks.getStudentProfile.mockResolvedValue({ userId: 42, answers: { "پایه و رشته": "دوازدهم تجربی" } });
     dbMocks.getOrCreateConversation.mockReset();
@@ -126,6 +135,7 @@ describe("study AI procedures", () => {
   it("returns a Persian assistant response using the stored profile and database history", async () => {
     invokeLLMMock.mockResolvedValue({
       model: "gemini-3-flash-preview",
+      usage: { prompt_tokens: 100, completion_tokens: 50 },
       choices: [{ message: { content: "بر اساس اطلاعات ثبت‌شده، ابتدا زیست‌شناسی را مرور کن." } }],
     });
     const caller = appRouter.createCaller(createContext());
@@ -140,30 +150,21 @@ describe("study AI procedures", () => {
     expect(dbMocks.addConversationMessage).toHaveBeenCalledTimes(2);
   });
 
-  it("blocks Plus users when the monthly AI allowance is exhausted", async () => {
-    const { consumeQuotaForUser } = await import("./monetization");
-    vi.mocked(consumeQuotaForUser).mockResolvedValueOnce({
-      allowed: false,
-      paid: true,
-      reason: "monthly_limit",
-      remaining: 0,
-      limit: 600,
-      used: 600,
-    });
+  it("blocks an AI request when the weighted-credit wallet has insufficient balance", async () => {
+    creditMocks.reserveAICredits.mockRejectedValueOnce(new Error("INSUFFICIENT_AI_CREDITS"));
     const caller = appRouter.createCaller(createContext());
     await expect(caller.study.chat({ message: "برای امروز چه برنامه‌ای پیشنهاد می‌کنی؟" }))
-      .rejects.toMatchObject({ code: "TOO_MANY_REQUESTS", message: "سهمیه ماهانه این قابلیت در اشتراک پلاس به پایان رسیده است." });
+      .rejects.toMatchObject({ code: "TOO_MANY_REQUESTS", message: "اعتبار کافی برای اجرای این درخواست وجود ندارد. اشتراک یا موجودی اعتبارت را بررسی کن." });
     expect(invokeLLMMock).not.toHaveBeenCalled();
     expect(dbMocks.addConversationMessage).not.toHaveBeenCalled();
   });
-  it("refunds a Plus monthly reservation when the AI provider fails", async () => {
-    const { consumeQuotaForUser, refundQuotaForUser } = await import("./monetization");
-    vi.mocked(consumeQuotaForUser).mockResolvedValueOnce({ allowed: true, paid: true, remaining: 599, limit: 600, used: 1 });
-    vi.mocked(refundQuotaForUser).mockClear();
+
+  it("keeps a reservation unknown when the provider outcome is ambiguous", async () => {
     invokeLLMMock.mockRejectedValueOnce(new Error("LLM unavailable"));
     const caller = appRouter.createCaller(createContext());
     await expect(caller.study.chat({ message: "سلام" })).rejects.toThrow("LLM unavailable");
-    expect(refundQuotaForUser).toHaveBeenCalledWith(42, "chat_message", true);
+    expect(creditMocks.markAICreditOperationUnknown).toHaveBeenCalledWith("test-operation", "provider_outcome_unknown");
+    expect(creditMocks.releaseAICreditReservation).not.toHaveBeenCalled();
   });
   it("rejects plan generation until all required user answers exist", async () => {
     const caller = appRouter.createCaller(createContext());
@@ -174,6 +175,7 @@ describe("study AI procedures", () => {
   it("persists a complete seven-day structured plan for the authenticated user", async () => {
     invokeLLMMock.mockResolvedValue({
       model: "gemini-3-flash-preview",
+      usage: { prompt_tokens: 100, completion_tokens: 50 },
       choices: [{ message: { content: JSON.stringify({
         title: "برنامهٔ هفتگی ثبت‌شده",
         summary: "برنامه بر اساس پاسخ‌های ثبت‌شده ساخته شد.",
@@ -202,6 +204,7 @@ describe("study AI procedures", () => {
     dbMocks.getStudentProfile.mockResolvedValue({ userId: 42, answers: completeAnswers });
     invokeLLMMock.mockResolvedValue({
       model: "gemini-3-flash-preview",
+      usage: { prompt_tokens: 100, completion_tokens: 50 },
       choices: [{ message: { content: JSON.stringify({
         title: "برنامهٔ هفتگی اصلاح‌شده",
         summary: "برنامه با حفظ تعادل مطالعه و مرور اصلاح شد.",
@@ -240,6 +243,7 @@ describe("study AI procedures", () => {
     });
     invokeLLMMock.mockResolvedValue({
       model: "gemini-3-flash-preview",
+      usage: { prompt_tokens: 100, completion_tokens: 50 },
       choices: [{ message: { content: JSON.stringify({
         title: "برنامهٔ اصلاح‌شده",
         summary: "جلسهٔ زیست از شنبه به دوشنبه منتقل شد.",
@@ -277,6 +281,7 @@ describe("study AI procedures", () => {
     });
     invokeLLMMock.mockResolvedValue({
       model: "gemini-3-flash-preview",
+      usage: { prompt_tokens: 100, completion_tokens: 50 },
       choices: [{ message: { content: JSON.stringify({
         title: "برنامهٔ بدون تغییر",
         summary: "برنامه بررسی شد.",
@@ -300,6 +305,7 @@ describe("study AI procedures", () => {
     ]);
     invokeLLMMock.mockResolvedValue({
       model: "gemini-3-flash-preview",
+      usage: { prompt_tokens: 100, completion_tokens: 50 },
       choices: [{ message: { content: JSON.stringify({
         title: "برنامهٔ هفتگی جدید",
         summary: "ساعت جلسه تغییر کرد.",
