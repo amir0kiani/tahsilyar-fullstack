@@ -20,3 +20,8 @@ CREATE TABLE IF NOT EXISTS free_active_days (
  UNIQUE KEY free_active_days_user_day_unique (userId,dayKey),
  KEY free_active_days_cycle_idx (cycleId,status)
 );
+-- Existing pre-launch/test accounts receive a fresh cycle at cutover.
+INSERT INTO free_credit_cycles (userId, startsAt, endsAt, activeDaysUsed)
+SELECT id, CURRENT_TIMESTAMP, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 30 DAY), 0
+FROM users
+ON DUPLICATE KEY UPDATE userId = VALUES(userId);
