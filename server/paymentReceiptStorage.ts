@@ -92,7 +92,8 @@ export function isPrivatePaymentReceiptStorageConfigured(): boolean {
     !ENV.paymentReceiptS3Bucket ||
     !ENV.paymentReceiptS3Region ||
     !ENV.paymentReceiptS3AccessKeyId ||
-    !ENV.paymentReceiptS3SecretAccessKey
+    !ENV.paymentReceiptS3SecretAccessKey ||
+    !ENV.paymentReceiptStoragePrivateConfirmed
   ) return false;
   if (!ENV.paymentReceiptS3Endpoint) return true;
   try {
