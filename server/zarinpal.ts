@@ -7,6 +7,7 @@ import {
   creditEntitlements,
   creditWallets,
   creditLedger,
+  users,
 } from "../drizzle/schema";
 import { getDb } from "./db";
 import { advanceCreditEntitlements } from "./creditWallet";
@@ -168,6 +169,11 @@ export function registerZarinpalRoutes(app: Express) {
         if (lockedPayment.status !== "pending") throw new Error("Payment is no longer pending");
 
         const now = new Date();
+        // Serialize distinct successful purchases for the same account so two
+        // concurrent callbacks cannot both create an active entitlement.
+        const [lockedUser] = await tx.select({ id: users.id }).from(users)
+          .where(eq(users.id, lockedPayment.userId)).limit(1).for("update");
+        if (!lockedUser) throw new Error("Payment owner account not found");
         const [plan] = await tx.select().from(subscriptionPlans)
           .where(eq(subscriptionPlans.id, lockedPayment.planId)).limit(1);
         if (!plan || plan.durationMonths < 1) throw new Error("Paid subscription plan is invalid");
@@ -198,7 +204,7 @@ export function registerZarinpalRoutes(app: Express) {
           walletType: "plus",
           balanceCredits: grantedCredits,
           reservedCredits: 0,
-          status: "active",
+          status: activeEntitlement ? "closed" : "active",
         });
         const walletId = Number(createdWallet.insertId);
         await tx.insert(creditLedger).values({
