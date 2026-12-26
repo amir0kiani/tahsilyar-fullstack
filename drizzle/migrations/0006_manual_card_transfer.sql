@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS manual_payment_requests (
   orderCode VARCHAR(40) NOT NULL,
   planCode VARCHAR(32) NOT NULL,
   amountRials INT NOT NULL,
-  status ENUM('awaiting_transfer','pending_review','approved','rejected') NOT NULL DEFAULT 'awaiting_transfer',
+  status ENUM('awaiting_transfer','pending_review','approved','rejected','cancelled') NOT NULL DEFAULT 'awaiting_transfer',
   transferReference VARCHAR(100) NULL,
   transferredAt TIMESTAMP NULL,
   receiptObjectKey VARCHAR(512) NULL,
