@@ -7,7 +7,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import {
   Activity, ArrowRight, BookOpenCheck, ClipboardCheck, FileQuestion,
   GraduationCap, LayoutDashboard, LockKeyhole, LogOut, Moon, RefreshCw,
-  Search, ShieldCheck, Sun, Users,
+  Search, ShieldCheck, Sun, Users, CreditCard,
 } from "lucide-react";
 
 const numberFormat = new Intl.NumberFormat("fa-IR");
