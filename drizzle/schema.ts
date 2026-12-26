@@ -253,7 +253,7 @@ export const manualPaymentRequests = mysqlTable("manual_payment_requests", {
   orderCode: varchar("orderCode", { length: 40 }).notNull(),
   planCode: varchar("planCode", { length: 32 }).notNull(),
   amountRials: int("amountRials").notNull(),
-  status: mysqlEnum("status", ["pending_review", "approved", "rejected"]).default("pending_review").notNull(),
+  status: mysqlEnum("status", ["awaiting_transfer", "pending_review", "approved", "rejected"]).default("awaiting_transfer").notNull(),
   transferReference: varchar("transferReference", { length: 100 }),
   transferredAt: timestamp("transferredAt"),
   receiptObjectKey: varchar("receiptObjectKey", { length: 512 }),
