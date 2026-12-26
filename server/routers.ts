@@ -312,8 +312,6 @@ export const appRouter = router({
     })).mutation(async ({ ctx, input }) => upsertStudentProfile({ userId: ctx.user.id, name: input.name, email: input.email ?? ctx.user.email ?? undefined, answers: input.answers })),
   }),
   billing: router({
-    freeCreditStatus: protectedProcedure.query(({ ctx }) => getFreeDailyCreditStatus(ctx.user.id)),
-    claimFreeDailyCredits: protectedProcedure.mutation(({ ctx }) => claimFreeDailyCredits(ctx.user.id)),
     checkout: protectedProcedure.input(z.object({ planCode: z.enum(["plus_monthly", "plus_quarterly"]) }))
       .mutation(async ({ ctx, input }) => {
         try {
@@ -511,7 +509,6 @@ export const appRouter = router({
           maxTokens: 2200,
           });
         } catch (error) {
-          await refundQuotaForUser(ctx.user.id, "plan_generate", quota.paid);
           throw error;
         }
         logAIUsage("plan_generate", response, studentContext.contextChars);
@@ -529,7 +526,6 @@ export const appRouter = router({
             if (!plan.title.includes("هفت")) plan.title = `برنامهٔ هفتگی · ${plan.title}`;
           }
         } catch {
-          await refundQuotaForUser(ctx.user.id, "plan_generate", quota.paid);
           console.error("[Study] AI returned invalid plan JSON:", raw.slice(0, 500));
           return { title: "", summary: "پاسخ برنامه‌ریز قابل پردازش نبود؛ دوباره تلاش کن.", sessions: [], focusTip: "" };
         }
@@ -539,7 +535,6 @@ export const appRouter = router({
           if (!savedPlan) throw new Error("The generated plan was not readable after persistence");
           return savedPlan;
         } catch (error) {
-          await refundQuotaForUser(ctx.user.id, "plan_generate", quota.paid);
           console.error("[Study] Plan generation or persistence failed:", error);
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "برنامه تولید شد، اما ذخیره‌سازی آن کامل نشد؛ برنامهٔ قبلی دست‌نخورده باقی ماند." });
         }
