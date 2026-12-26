@@ -1,7 +1,7 @@
 -- Manual card-to-card transfer payment foundation.
 -- Additive only: preserves legacy payment rows and weighted-credit entitlement tables.
 CREATE TABLE IF NOT EXISTS payment_settings (
-  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  id INT NOT NULL PRIMARY KEY,
   accountHolderName VARCHAR(160) NOT NULL,
   cardNumberEncrypted TEXT NOT NULL,
   cardNumberLast4 VARCHAR(4) NOT NULL,
