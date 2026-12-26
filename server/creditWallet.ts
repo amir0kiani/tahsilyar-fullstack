@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 import {
   creditEntitlements, creditWallets, creditOperations, creditLedger,
   freeCreditCycles, freeActiveDays, users,
@@ -37,17 +37,15 @@ export function weightedCredits(inputTokens: number, outputTokens: number) {
 }
 
 async function ensureFreeCycle(tx: any, userId: number, now: Date) {
-  const [existing] = await tx.select().from(freeCreditCycles).where(eq(freeCreditCycles.userId, userId)).limit(1).for("update");
+  const [existing] = await tx.select().from(freeCreditCycles)
+    .where(eq(freeCreditCycles.userId, userId))
+    .orderBy(desc(freeCreditCycles.startsAt)).limit(1).for("update");
   if (existing && existing.endsAt > now) return existing;
   const [user] = await tx.select({ createdAt: users.createdAt }).from(users).where(eq(users.id, userId)).limit(1);
   if (!user) throw new Error("User account not found");
   let startsAt = existing ? existing.endsAt : user.createdAt;
   let endsAt = addDays(startsAt, FREE_CYCLE_DAYS);
   while (endsAt <= now) { startsAt = endsAt; endsAt = addDays(startsAt, FREE_CYCLE_DAYS); }
-  if (existing) {
-    await tx.update(freeCreditCycles).set({ startsAt, endsAt, activeDaysUsed: 0 }).where(eq(freeCreditCycles.id, existing.id));
-    return { ...existing, startsAt, endsAt, activeDaysUsed: 0 };
-  }
   const [inserted] = await tx.insert(freeCreditCycles).values({ userId, startsAt, endsAt, activeDaysUsed: 0 });
   const [cycle] = await tx.select().from(freeCreditCycles).where(eq(freeCreditCycles.id, Number(inserted.insertId))).limit(1);
   return cycle;
@@ -83,6 +81,7 @@ export async function reserveAICredits(args: {
       let [day] = await tx.select().from(freeActiveDays)
         .where(and(eq(freeActiveDays.userId, args.userId), eq(freeActiveDays.dayKey, dayKey))).limit(1).for("update");
       if (day?.status === "released") {
+        if (cycle.activeDaysUsed >= FREE_ACTIVE_DAYS) throw new Error("FREE_ACTIVE_DAYS_EXHAUSTED");
         await tx.update(freeActiveDays).set({ status: "reserved", walletId: null }).where(eq(freeActiveDays.id, day.id));
         day = { ...day, status: "reserved", walletId: null };
       }
