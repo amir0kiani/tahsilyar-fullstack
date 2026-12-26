@@ -96,7 +96,7 @@ export async function reserveAICredits(args: {
         const [loadedDay] = await tx.select().from(freeActiveDays).where(eq(freeActiveDays.id, Number(createdDay.insertId))).limit(1);
         day = loadedDay;
       }
-      if (day.status === "reserved" && day.walletId) {
+      if ((day.status === "reserved" || day.status === "active") && day.walletId) {
         const [existingWallet] = await tx.select().from(creditWallets).where(eq(creditWallets.id, day.walletId)).limit(1).for("update");
         wallet = existingWallet;
       }
