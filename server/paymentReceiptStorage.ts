@@ -86,6 +86,21 @@ function assertServerGeneratedReceiptKey(objectKey: string): void {
   }
 }
 
+export function isPrivatePaymentReceiptStorageConfigured(): boolean {
+  return Boolean(
+    ENV.paymentReceiptS3Bucket &&
+    ENV.paymentReceiptS3Region &&
+    ENV.paymentReceiptS3AccessKeyId &&
+    ENV.paymentReceiptS3SecretAccessKey
+  );
+}
+
+export async function deletePrivatePaymentReceipt(objectKey: string): Promise<void> {
+  assertServerGeneratedReceiptKey(objectKey);
+  const { client, bucket } = getReceiptS3Client();
+  await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: objectKey }));
+}
+
 function getReceiptS3Client(): { client: S3Client; bucket: string } {
   const {
     paymentReceiptS3Bucket,
