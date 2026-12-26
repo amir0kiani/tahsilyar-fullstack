@@ -41,8 +41,9 @@ async function ensureFreeCycle(tx: any, userId: number, now: Date) {
   if (existing && existing.endsAt > now) return existing;
   const [user] = await tx.select({ createdAt: users.createdAt }).from(users).where(eq(users.id, userId)).limit(1);
   if (!user) throw new Error("User account not found");
-  const startsAt = existing ? existing.endsAt : user.createdAt;
-  const endsAt = addDays(startsAt, FREE_CYCLE_DAYS);
+  let startsAt = existing ? existing.endsAt : user.createdAt;
+  let endsAt = addDays(startsAt, FREE_CYCLE_DAYS);
+  while (endsAt <= now) { startsAt = endsAt; endsAt = addDays(startsAt, FREE_CYCLE_DAYS); }
   if (existing) {
     await tx.update(freeCreditCycles).set({ startsAt, endsAt, activeDaysUsed: 0 }).where(eq(freeCreditCycles.id, existing.id));
     return { ...existing, startsAt, endsAt, activeDaysUsed: 0 };
@@ -78,7 +79,6 @@ export async function reserveAICredits(args: {
 
     if (!wallet) {
       const cycle = await ensureFreeCycle(tx, args.userId, now);
-      if (cycle.activeDaysUsed >= FREE_ACTIVE_DAYS) throw new Error("FREE_ACTIVE_DAYS_EXHAUSTED");
       const dayKey = tehranDayKey(now);
       let [day] = await tx.select().from(freeActiveDays)
         .where(and(eq(freeActiveDays.userId, args.userId), eq(freeActiveDays.dayKey, dayKey))).limit(1).for("update");
@@ -87,6 +87,7 @@ export async function reserveAICredits(args: {
         day = { ...day, status: "reserved", walletId: null };
       }
       if (!day) {
+        if (cycle.activeDaysUsed >= FREE_ACTIVE_DAYS) throw new Error("FREE_ACTIVE_DAYS_EXHAUSTED");
         const [dayCount] = await tx.select({ count: sql<number>`count(*)` }).from(freeActiveDays)
           .where(and(eq(freeActiveDays.cycleId, cycle.id), sql`${freeActiveDays.status} IN ('reserved','active')`));
         if (Number(dayCount?.count ?? 0) >= FREE_ACTIVE_DAYS) throw new Error("FREE_ACTIVE_DAYS_EXHAUSTED");
