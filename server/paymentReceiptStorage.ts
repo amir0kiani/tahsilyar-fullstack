@@ -88,12 +88,18 @@ function assertServerGeneratedReceiptKey(objectKey: string): void {
 }
 
 export function isPrivatePaymentReceiptStorageConfigured(): boolean {
-  return Boolean(
-    ENV.paymentReceiptS3Bucket &&
-    ENV.paymentReceiptS3Region &&
-    ENV.paymentReceiptS3AccessKeyId &&
-    ENV.paymentReceiptS3SecretAccessKey
-  );
+  if (
+    !ENV.paymentReceiptS3Bucket ||
+    !ENV.paymentReceiptS3Region ||
+    !ENV.paymentReceiptS3AccessKeyId ||
+    !ENV.paymentReceiptS3SecretAccessKey
+  ) return false;
+  if (!ENV.paymentReceiptS3Endpoint) return true;
+  try {
+    return new URL(ENV.paymentReceiptS3Endpoint).protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 export async function deletePrivatePaymentReceipt(objectKey: string): Promise<void> {
