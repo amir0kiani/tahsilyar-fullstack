@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS free_credit_cycles (
  activeDaysUsed INT NOT NULL DEFAULT 0,
  createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
  updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
- UNIQUE KEY free_credit_cycles_user_unique (userId)
+ UNIQUE KEY free_credit_cycles_user_start_unique (userId,startsAt)
 );
 CREATE TABLE IF NOT EXISTS free_active_days (
  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
