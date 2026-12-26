@@ -218,6 +218,9 @@ export async function getWeightedCreditStatus(userId: number, now = new Date()) 
       eq(creditWallets.status, "active"), eq(creditEntitlements.status, "active"), gt(creditEntitlements.endsAt, now)))
     .orderBy(asc(creditEntitlements.createdAt)).limit(1);
   const [cycle] = await db.select().from(freeCreditCycles).where(eq(freeCreditCycles.userId, userId)).limit(1);
+  const queuedEntitlements = await db.select().from(creditEntitlements)
+    .where(and(eq(creditEntitlements.userId, userId), eq(creditEntitlements.status, "queued")))
+    .orderBy(asc(creditEntitlements.createdAt));
   const dayKey = tehranDayKey(now);
   const [day] = await db.select().from(freeActiveDays)
     .where(and(eq(freeActiveDays.userId, userId), eq(freeActiveDays.dayKey, dayKey))).limit(1);
@@ -235,6 +238,7 @@ export async function getWeightedCreditStatus(userId: number, now = new Date()) 
     freeActiveDaysRemaining: cycle ? Math.max(0, FREE_ACTIVE_DAYS - cycle.activeDaysUsed) : FREE_ACTIVE_DAYS,
     freeCycleEndsAt: cycle?.endsAt ?? null,
     entitlementEndsAt: plus?.entitlement.endsAt ?? null,
+    queuedEntitlements: queuedEntitlements.map((item) => ({ planCode: item.planCode, durationMonths: item.durationMonths, grantedCredits: item.grantedCredits, purchasedAt: item.createdAt })),
     walletType: wallet?.walletType ?? (plus ? "plus" : "free"),
   };
 }
