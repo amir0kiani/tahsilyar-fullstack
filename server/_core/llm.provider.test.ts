@@ -44,6 +44,7 @@ describe("GapGPT text provider and DeepSeek fallback", () => {
     expect(JSON.parse(String(fetchMock.mock.calls[1][1].body)).model).toBe("gapgpt/deepseek-v4.1-flash");
     expect(result.model).toBe("gapgpt/deepseek-v4.1-flash");
     expect(result.choices[0].message.content).toBe("پاسخ پشتیبان");
+    expect(result.usage).toEqual({ prompt_tokens: 6, completion_tokens: 4, total_tokens: 10 });
   });
 
   it("falls back on transient primary errors but not permanent client errors", async () => {
