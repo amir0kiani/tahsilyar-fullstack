@@ -7,6 +7,10 @@ export type QuestionProvenanceFields = {
   verifiedAt?: Date | string | null;
   reviewerNote?: string | null;
   verificationStatus?: string | null;
+  prompt?: string | null;
+  options?: unknown;
+  correctIndex?: number | null;
+  explanation?: string | null;
 };
 
 /** The bank has exactly two review states. Legacy sourceStatus is read only during compatibility. */
@@ -23,6 +27,10 @@ export function normalizeQuestionProvenance<T extends QuestionProvenanceFields>(
 export function isQuestionEligibleForBank(question: QuestionProvenanceFields): boolean {
   const normalized = normalizeQuestionProvenance(question);
   if (normalized.verificationStatus !== "verified") return false;
+  if (!normalized.prompt?.trim() || normalized.prompt.trim().length <= 8) return false;
+  if (!Array.isArray(normalized.options) || normalized.options.length !== 4 || normalized.options.some((option) => typeof option !== "string" || !option.trim())) return false;
+  if (!Number.isInteger(normalized.correctIndex) || normalized.correctIndex! < 0 || normalized.correctIndex! >= 4) return false;
+  if (!normalized.explanation?.trim() || normalized.explanation.trim().length <= 5) return false;
   if (!normalized.sourceTitle?.trim() || !normalized.reviewerNote?.trim()) return false;
   const hasUrl = Boolean(normalized.sourceUrl?.trim());
   const reference = normalized.sourceQuestionNumber?.trim() ?? "";
