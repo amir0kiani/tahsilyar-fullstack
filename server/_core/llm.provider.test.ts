@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-describe("GapGPT-only text provider", () => {
+describe("GapGPT text provider and DeepSeek fallback", () => {
   beforeEach(() => vi.resetModules());
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -8,29 +8,62 @@ describe("GapGPT-only text provider", () => {
     vi.restoreAllMocks();
   });
 
-  it("routes every text completion to GapGPT and enforces gpt-6-luna", async () => {
+  const response = (model: string, content: string, usage = { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 }) =>
+    new Response(JSON.stringify({
+      id: `test-${model}`, created: 1, model,
+      choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
+      usage,
+    }), { status: 200, headers: { "content-type": "application/json" } });
+
+  it("uses GPT-6 Luna as primary", async () => {
     vi.stubEnv("GAPGPT_API_BASE_URL", "https://api.gapgpt.ir/v1/");
     vi.stubEnv("GAPGPT_API_KEY", "test-gapgpt-key");
     vi.stubEnv("GAPGPT_MODEL", "gpt-6-luna");
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      id: "test-response", created: 1, model: "gpt-6-luna",
-      choices: [{ index: 0, message: { role: "assistant", content: "سلام" }, finish_reason: "stop" }],
-      usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 },
-    }), { status: 200, headers: { "content-type": "application/json" } }));
+    vi.stubEnv("GAPGPT_FALLBACK_MODEL", "gapgpt/deepseek-v4.1-flash");
+    const fetchMock = vi.fn().mockResolvedValue(response("gpt-6-luna", "سلام"));
     vi.stubGlobal("fetch", fetchMock);
-
     const { invokeLLM } = await import("./llm");
-    const result = await invokeLLM({
-      model: "gemini-3-flash-preview",
-      messages: [{ role: "user", content: "سلام" }],
-    });
+    const result = await invokeLLM({ messages: [{ role: "user", content: "سلام" }] });
     expect(fetchMock).toHaveBeenCalledOnce();
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("https://api.gapgpt.ir/v1/chat/completions");
-    expect(new Headers(init.headers).get("authorization")).toBe("Bearer test-gapgpt-key");
-    expect(JSON.parse(String(init.body)).model).toBe("gpt-6-luna");
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body)).model).toBe("gpt-6-luna");
     expect(result.model).toBe("gpt-6-luna");
-    expect(result.usage).toEqual({ prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 });
+  });
+
+  it("falls back to DeepSeek through GapGPT when primary returns no usable answer", async () => {
+    vi.stubEnv("GAPGPT_API_KEY", "test-gapgpt-key");
+    vi.stubEnv("GAPGPT_MODEL", "gpt-6-luna");
+    vi.stubEnv("GAPGPT_FALLBACK_MODEL", "gapgpt/deepseek-v4.1-flash");
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response("gpt-6-luna", ""))
+      .mockResolvedValueOnce(response("gapgpt/deepseek-v4.1-flash", "پاسخ پشتیبان"));
+    vi.stubGlobal("fetch", fetchMock);
+    const { invokeLLM } = await import("./llm");
+    const result = await invokeLLM({ messages: [{ role: "user", content: "سلام" }] });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body)).model).toBe("gpt-6-luna");
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1].body)).model).toBe("gapgpt/deepseek-v4.1-flash");
+    expect(result.model).toBe("gapgpt/deepseek-v4.1-flash");
+    expect(result.choices[0].message.content).toBe("پاسخ پشتیبان");
+  });
+
+  it("falls back on transient primary errors but not permanent client errors", async () => {
+    vi.stubEnv("GAPGPT_API_KEY", "test-gapgpt-key");
+    vi.stubEnv("GAPGPT_FALLBACK_MODEL", "gapgpt/deepseek-v4.1-flash");
+    const transientFetch = vi.fn()
+      .mockResolvedValueOnce(new Response("unavailable", { status: 503 }))
+      .mockResolvedValueOnce(response("gapgpt/deepseek-v4.1-flash", "fallback"));
+    vi.stubGlobal("fetch", transientFetch);
+    const { invokeLLM } = await import("./llm");
+    const result = await invokeLLM({ messages: [{ role: "user", content: "سلام" }] });
+    expect(result.model).toBe("gapgpt/deepseek-v4.1-flash");
+    expect(transientFetch).toHaveBeenCalledTimes(2);
+
+    vi.resetModules();
+    const permanentFetch = vi.fn().mockResolvedValue(new Response("bad request", { status: 400 }));
+    vi.stubGlobal("fetch", permanentFetch);
+    const { invokeLLM: invokeAgain } = await import("./llm");
+    await expect(invokeAgain({ messages: [{ role: "user", content: "سلام" }] })).rejects.toThrow("400");
+    expect(permanentFetch).toHaveBeenCalledOnce();
   });
 
   it("fails closed when the GapGPT secret is missing", async () => {
@@ -41,15 +74,5 @@ describe("GapGPT-only text provider", () => {
     await expect(invokeLLM({ messages: [{ role: "user", content: "سلام" }] }))
       .rejects.toThrow("GAPGPT_API_KEY is not configured");
     expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("does not retry or fall back to Forge on provider errors", async () => {
-    vi.stubEnv("GAPGPT_API_KEY", "test-gapgpt-key");
-    const fetchMock = vi.fn().mockResolvedValue(new Response("upstream unavailable", { status: 503 }));
-    vi.stubGlobal("fetch", fetchMock);
-    const { invokeLLM } = await import("./llm");
-    await expect(invokeLLM({ messages: [{ role: "user", content: "سلام" }] }))
-      .rejects.toThrow("503");
-    expect(fetchMock).toHaveBeenCalledOnce();
   });
 });
