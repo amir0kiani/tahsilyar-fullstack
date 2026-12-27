@@ -11,4 +11,5 @@ export const ENV = {
   gapgptApiBaseUrl: process.env.GAPGPT_API_BASE_URL ?? "https://api.gapgpt.ir/v1",
   gapgptApiKey: process.env.GAPGPT_API_KEY ?? "",
   gapgptModel: process.env.GAPGPT_MODEL ?? "gpt-6-luna",
+  gapgptFallbackModel: process.env.GAPGPT_FALLBACK_MODEL ?? "gapgpt/deepseek-v4.1-flash",
 };
