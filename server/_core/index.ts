@@ -38,6 +38,17 @@ async function startServer() {
   app.get("/healthz", (_req, res) => {
     res.status(200).json({ status: "ok" });
   });
+  // Exposes configuration presence only; never returns secret values.
+  app.get("/api/health/auth-config", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.status(200).json({
+      appIdConfigured: Boolean(process.env.VITE_APP_ID?.trim()),
+      oauthPortalConfigured: Boolean(process.env.VITE_OAUTH_PORTAL_URL?.trim()),
+      oauthServerConfigured: Boolean(process.env.OAUTH_SERVER_URL?.trim()),
+      sessionSecretConfigured: Boolean(process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 32),
+      databaseUrlConfigured: Boolean(process.env.DATABASE_URL?.trim()),
+    });
+  });
   registerOAuthRoutes(app);
   registerZarinpalRoutes(app);
   // tRPC API
