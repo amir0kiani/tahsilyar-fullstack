@@ -306,7 +306,16 @@ const invokeWithFallback = async (
     if (!hasUsableAssistantOutput(primary)) {
       recordPrimaryFailure();
       console.warn("Primary LLM returned no usable answer; switching to DeepSeek fallback");
-      return await invokeGapGptModel(payload, apiKey, ENV.gapgptFallbackModel);
+      const fallback = await invokeGapGptModel(payload, apiKey, ENV.gapgptFallbackModel);
+      // Meter both paid attempts when the primary returned usage but no usable content.
+      if (primary.usage && fallback.usage) {
+        fallback.usage = {
+          prompt_tokens: primary.usage.prompt_tokens + fallback.usage.prompt_tokens,
+          completion_tokens: primary.usage.completion_tokens + fallback.usage.completion_tokens,
+          total_tokens: primary.usage.total_tokens + fallback.usage.total_tokens,
+        };
+      }
+      return fallback;
     }
     recordPrimarySuccess();
     return primary;
