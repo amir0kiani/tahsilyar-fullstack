@@ -212,42 +212,19 @@ const normalizeToolChoice = (
   return toolChoice;
 };
 
-type AIProvider = "forge" | "gapgpt";
-
-const getAIProvider = (): AIProvider => {
-  if (ENV.aiProvider === "forge" || ENV.aiProvider === "gapgpt") {
-    return ENV.aiProvider;
-  }
-  throw new Error("AI_PROVIDER must be either 'forge' or 'gapgpt'");
-};
-
 const resolveApiUrl = (path: "chat/completions" | "models") => {
-  const provider = getAIProvider();
-  if (provider === "gapgpt") {
-    const base = ENV.gapgptApiBaseUrl.replace(/\/+$/, "");
-    return `${base}/${path}`;
-  }
-  const base = ENV.forgeApiUrl.trim()
-    ? ENV.forgeApiUrl.replace(/\/+$/, "")
-    : "https://forge.manus.im";
-  return `${base}/v1/${path}`;
+  const base = ENV.gapgptApiBaseUrl.replace(/\/+$/, "");
+  return `${base}/${path}`;
 };
 
 const getProviderApiKey = () => {
-  const provider = getAIProvider();
-  const key = provider === "gapgpt" ? ENV.gapgptApiKey : ENV.forgeApiKey;
-  if (!key) {
-    throw new Error(
-      provider === "gapgpt"
-        ? "GAPGPT_API_KEY is not configured"
-        : "BUILT_IN_FORGE_API_KEY is not configured"
-    );
+  if (!ENV.gapgptApiKey) {
+    throw new Error("GAPGPT_API_KEY is not configured");
   }
-  return key;
+  return ENV.gapgptApiKey;
 };
 
-const getProviderModel = (requestedModel?: string) =>
-  getAIProvider() === "gapgpt" ? ENV.gapgptModel : requestedModel;
+const getProviderModel = (_requestedModel?: string) => ENV.gapgptModel;
 
 const normalizeResponseFormat = ({
   responseFormat,
