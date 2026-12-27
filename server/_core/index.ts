@@ -4,7 +4,6 @@ import { createServer } from "http";
 import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
-import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
@@ -35,7 +34,21 @@ async function startServer() {
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
-  registerStorageProxy(app);
+  // The legacy Manus storage proxy is not registered on this external preview host.
+  app.get("/healthz", (_req, res) => {
+    res.status(200).json({ status: "ok" });
+  });
+  // Exposes configuration presence only; never returns secret values.
+  app.get("/api/health/auth-config", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.status(200).json({
+      appIdConfigured: Boolean((process.env.MANUS_PROJECT_ID || process.env.VITE_APP_ID)?.trim()),
+      oauthPortalConfigured: Boolean((process.env.MANUS_OAUTH_PORTAL_URL || process.env.VITE_OAUTH_PORTAL_URL)?.trim()),
+      oauthServerConfigured: Boolean((process.env.MANUS_OAUTH_API_URL || process.env.OAUTH_SERVER_URL)?.trim()),
+      sessionSecretConfigured: Boolean(process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 32),
+      databaseUrlConfigured: Boolean(process.env.DATABASE_URL?.trim()),
+    });
+  });
   registerOAuthRoutes(app);
   registerZarinpalRoutes(app);
   // tRPC API
