@@ -224,11 +224,11 @@ const getAIProvider = (): AIProvider => {
 const resolveApiUrl = (path: "chat/completions" | "models") => {
   const provider = getAIProvider();
   if (provider === "gapgpt") {
-    const base = ENV.gapgptApiBaseUrl.replace(/\\/+$/, "");
+    const base = ENV.gapgptApiBaseUrl.replace(/\//+$/, "");
     return `${base}/${path}`;
   }
   const base = ENV.forgeApiUrl.trim()
-    ? ENV.forgeApiUrl.replace(/\\/+$/, "")
+    ? ENV.forgeApiUrl.replace(/\//+$/, "")
     : "https://forge.manus.im";
   return `${base}/v1/${path}`;
 };
