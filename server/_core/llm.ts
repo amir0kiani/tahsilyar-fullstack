@@ -212,14 +212,114 @@ const normalizeToolChoice = (
   return toolChoice;
 };
 
-const resolveApiUrl = () =>
-  ENV.forgeApiUrl && ENV.forgeApiUrl.trim().length > 0
-    ? `${ENV.forgeApiUrl.replace(/\/$/, "")}/v1/chat/completions`
-    : "https://forge.manus.im/v1/chat/completions";
+const resolveApiUrl = (path: "chat/completions" | "models") => {
+  const base = ENV.gapgptApiBaseUrl.replace(/\/+$/, "");
+  return `${base}/${path}`;
+};
 
-const assertApiKey = () => {
-  if (!ENV.forgeApiKey) {
-    throw new Error("OPENAI_API_KEY is not configured");
+const getProviderApiKey = () => {
+  if (!ENV.gapgptApiKey) {
+    throw new Error("GAPGPT_API_KEY is not configured");
+  }
+  return ENV.gapgptApiKey;
+};
+
+const getProviderModel = (_requestedModel?: string) => ENV.gapgptModel;
+
+const FALLBACK_FAILURE_THRESHOLD = 3;
+const FALLBACK_COOLDOWN_MS = 60_000;
+let primaryFailureCount = 0;
+let primaryCircuitOpenedAt = 0;
+
+const isPrimaryCircuitOpen = () =>
+  primaryCircuitOpenedAt > 0 &&
+  Date.now() - primaryCircuitOpenedAt < FALLBACK_COOLDOWN_MS;
+
+const recordPrimaryFailure = () => {
+  primaryFailureCount += 1;
+  if (primaryFailureCount >= FALLBACK_FAILURE_THRESHOLD) {
+    primaryCircuitOpenedAt = Date.now();
+  }
+};
+
+const recordPrimarySuccess = () => {
+  primaryFailureCount = 0;
+  primaryCircuitOpenedAt = 0;
+};
+
+const isRetryableProviderStatus = (status: number) =>
+  status === 408 || status === 409 || status === 425 || status === 429 || status >= 500;
+
+const hasUsableAssistantOutput = (result: InvokeResult) => {
+  const choice = result.choices?.[0];
+  if (!choice) return false;
+  if (choice.message?.tool_calls?.length) return true;
+  const content = choice.message?.content;
+  if (typeof content === "string") return content.trim().length > 0;
+  return Array.isArray(content) && content.some(part =>
+    part.type === "text" && typeof part.text === "string" && part.text.trim().length > 0
+  );
+};
+
+const invokeGapGptModel = async (
+  payload: Record<string, unknown>,
+  apiKey: string,
+  model: string,
+): Promise<InvokeResult> => {
+  const response = await fetch(resolveApiUrl("chat/completions"), {
+    method: "POST",
+    signal: AbortSignal.timeout(90_000),
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({ ...payload, model }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => "");
+    const error = new Error(
+      `LLM invoke failed: ${response.status} ${response.statusText}${errorText ? ` – ${errorText}` : ""}`
+    );
+    Object.assign(error, { status: response.status });
+    throw error;
+  }
+
+  return (await response.json()) as InvokeResult;
+};
+
+const invokeWithFallback = async (
+  payload: Record<string, unknown>,
+  apiKey: string,
+): Promise<InvokeResult> => {
+  if (!ENV.gapgptFallbackModel) {
+    throw new Error("GAPGPT_FALLBACK_MODEL is not configured");
+  }
+
+  if (isPrimaryCircuitOpen()) {
+    const fallback = await invokeGapGptModel(payload, apiKey, ENV.gapgptFallbackModel);
+    return fallback;
+  }
+
+  try {
+    const primary = await invokeGapGptModel(payload, apiKey, ENV.gapgptModel);
+    if (!hasUsableAssistantOutput(primary)) {
+      recordPrimaryFailure();
+      console.warn("Primary LLM returned no usable answer; switching to DeepSeek fallback");
+      return await invokeGapGptModel(payload, apiKey, ENV.gapgptFallbackModel);
+    }
+    recordPrimarySuccess();
+    return primary;
+  } catch (error) {
+    const status = typeof error === "object" && error !== null && "status" in error
+      ? Number((error as { status: unknown }).status)
+      : undefined;
+    const retryable = status === undefined || isRetryableProviderStatus(status);
+    if (!retryable) throw error;
+
+    recordPrimaryFailure();
+    console.warn("Primary LLM provider unavailable; switching to DeepSeek fallback");
+    return await invokeGapGptModel(payload, apiKey, ENV.gapgptFallbackModel);
   }
 };
 
@@ -340,7 +440,7 @@ const fetchWithBackoff = async (
 };
 
 export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
-  assertApiKey();
+  const apiKey = getProviderApiKey();
 
   const {
     messages,
@@ -362,8 +462,9 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
     messages: messages.map(normalizeMessage),
   };
 
-  if (model) {
-    payload.model = model;
+  const resolvedModel = getProviderModel(model);
+  if (resolvedModel) {
+    payload.model = resolvedModel;
   }
 
   if (tools && tools.length > 0) {
@@ -401,24 +502,7 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
     payload.response_format = normalizedResponseFormat;
   }
 
-  const response = await fetch(resolveApiUrl(), {
-    method: "POST",
-    signal: AbortSignal.timeout(90_000),
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${ENV.forgeApiKey}`,
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(
-      `LLM invoke failed: ${response.status} ${response.statusText} – ${errorText}`
-    );
-  }
-
-  return (await response.json()) as InvokeResult;
+  return invokeWithFallback(payload, apiKey);
 }
 
 export type ModelInfo = {
@@ -434,14 +518,10 @@ export type ModelsResponse = {
 };
 
 export async function listLLMModels(): Promise<ModelsResponse> {
-  assertApiKey();
-
-  const url = ENV.forgeApiUrl && ENV.forgeApiUrl.trim().length > 0
-    ? `${ENV.forgeApiUrl.replace(/\/$/, "")}/v1/models`
-    : "https://forge.manus.im/v1/models";
-
-  const response = await fetchWithBackoff(url, {
-    headers: { authorization: `Bearer ${ENV.forgeApiKey}` },
+  const apiKey = getProviderApiKey();
+  const response = await fetchWithBackoff(resolveApiUrl("models"), {
+    signal: AbortSignal.timeout(30_000),
+    headers: { authorization: `Bearer ${apiKey}` },
   });
 
   if (!response.ok) {
