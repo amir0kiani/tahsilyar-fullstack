@@ -499,6 +499,8 @@ export async function getAssessmentCatalog() {
       sourceTitle: examQuestionRows.sourceTitle, sourceUrl: examQuestionRows.sourceUrl,
       sourceQuestionNumber: examQuestionRows.sourceQuestionNumber, verifiedAt: examQuestionRows.verifiedAt,
       reviewerNote: examQuestionRows.reviewerNote,
+      prompt: examQuestionRows.prompt, options: examQuestionRows.options,
+      correctIndex: examQuestionRows.correctIndex, explanation: examQuestionRows.explanation,
     }).from(examQuestionRows).where(eq(examQuestionRows.isActive, 1));
     return buildGradeSpecificCatalog(questionRows);
   } catch (error) {
