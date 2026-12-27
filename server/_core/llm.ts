@@ -212,16 +212,42 @@ const normalizeToolChoice = (
   return toolChoice;
 };
 
-const resolveApiUrl = () =>
-  ENV.forgeApiUrl && ENV.forgeApiUrl.trim().length > 0
-    ? `${ENV.forgeApiUrl.replace(/\/$/, "")}/v1/chat/completions`
-    : "https://forge.manus.im/v1/chat/completions";
+type AIProvider = "forge" | "gapgpt";
 
-const assertApiKey = () => {
-  if (!ENV.forgeApiKey) {
-    throw new Error("OPENAI_API_KEY is not configured");
+const getAIProvider = (): AIProvider => {
+  if (ENV.aiProvider === "forge" || ENV.aiProvider === "gapgpt") {
+    return ENV.aiProvider;
   }
+  throw new Error("AI_PROVIDER must be either 'forge' or 'gapgpt'");
 };
+
+const resolveApiUrl = (path: "chat/completions" | "models") => {
+  const provider = getAIProvider();
+  if (provider === "gapgpt") {
+    const base = ENV.gapgptApiBaseUrl.replace(/\\/+$/, "");
+    return `${base}/${path}`;
+  }
+  const base = ENV.forgeApiUrl.trim()
+    ? ENV.forgeApiUrl.replace(/\\/+$/, "")
+    : "https://forge.manus.im";
+  return `${base}/v1/${path}`;
+};
+
+const getProviderApiKey = () => {
+  const provider = getAIProvider();
+  const key = provider === "gapgpt" ? ENV.gapgptApiKey : ENV.forgeApiKey;
+  if (!key) {
+    throw new Error(
+      provider === "gapgpt"
+        ? "GAPGPT_API_KEY is not configured"
+        : "BUILT_IN_FORGE_API_KEY is not configured"
+    );
+  }
+  return key;
+};
+
+const getProviderModel = (requestedModel?: string) =>
+  getAIProvider() === "gapgpt" ? ENV.gapgptModel : requestedModel;
 
 const normalizeResponseFormat = ({
   responseFormat,
@@ -340,7 +366,7 @@ const fetchWithBackoff = async (
 };
 
 export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
-  assertApiKey();
+  const apiKey = getProviderApiKey();
 
   const {
     messages,
@@ -362,8 +388,9 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
     messages: messages.map(normalizeMessage),
   };
 
-  if (model) {
-    payload.model = model;
+  const resolvedModel = getProviderModel(model);
+  if (resolvedModel) {
+    payload.model = resolvedModel;
   }
 
   if (tools && tools.length > 0) {
@@ -401,12 +428,12 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
     payload.response_format = normalizedResponseFormat;
   }
 
-  const response = await fetch(resolveApiUrl(), {
+  const response = await fetch(resolveApiUrl("chat/completions"), {
     method: "POST",
     signal: AbortSignal.timeout(90_000),
     headers: {
       "content-type": "application/json",
-      authorization: `Bearer ${ENV.forgeApiKey}`,
+      authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify(payload),
   });
@@ -434,14 +461,10 @@ export type ModelsResponse = {
 };
 
 export async function listLLMModels(): Promise<ModelsResponse> {
-  assertApiKey();
-
-  const url = ENV.forgeApiUrl && ENV.forgeApiUrl.trim().length > 0
-    ? `${ENV.forgeApiUrl.replace(/\/$/, "")}/v1/models`
-    : "https://forge.manus.im/v1/models";
-
-  const response = await fetchWithBackoff(url, {
-    headers: { authorization: `Bearer ${ENV.forgeApiKey}` },
+  const apiKey = getProviderApiKey();
+  const response = await fetchWithBackoff(resolveApiUrl("models"), {
+    signal: AbortSignal.timeout(30_000),
+    headers: { authorization: `Bearer ${apiKey}` },
   });
 
   if (!response.ok) {
