@@ -3,7 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import fs from "node:fs";
 import path from "node:path";
-import { defineConfig, type Plugin, type ViteDevServer } from "vite";
+import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from "vite";
 import { vitePluginManusRuntime } from "vite-plugin-manus-runtime";
 
 // =============================================================================
@@ -152,7 +152,14 @@ function vitePluginManusDebugCollector(): Plugin {
 
 const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime(), vitePluginManusDebugCollector()];
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  // Map Manus official environment names to the legacy client variables at build time.
+  // Only public project identifiers and portal URLs are exposed to the browser.
+  const manusEnv = loadEnv(mode, path.resolve(import.meta.dirname), "");
+  const publicAppId = manusEnv.MANUS_PROJECT_ID || manusEnv.VITE_APP_ID || "";
+  const publicOAuthPortalUrl = manusEnv.MANUS_OAUTH_PORTAL_URL || manusEnv.VITE_OAUTH_PORTAL_URL || "";
+
+  return {
   plugins,
   resolve: {
     alias: {
@@ -184,4 +191,9 @@ export default defineConfig({
       deny: ["**/.*"],
     },
   },
+    define: {
+      "import.meta.env.VITE_APP_ID": JSON.stringify(publicAppId),
+      "import.meta.env.VITE_OAUTH_PORTAL_URL": JSON.stringify(publicOAuthPortalUrl),
+    },
+  };
 });
