@@ -13,7 +13,7 @@ describe("LLM provider routing", () => {
 
   it("routes text completions to GapGPT and enforces the configured model", async () => {
     vi.stubEnv("AI_PROVIDER", "gapgpt");
-    vi.stubEnv("GAPGPT_API_BASE_URL", "https://api.gapgpt.ir/v1");
+    vi.stubEnv("GAPGPT_API_BASE_URL", "https://api.gapgpt.ir/v1/");
     vi.stubEnv("GAPGPT_API_KEY", "test-gapgpt-key");
     vi.stubEnv("GAPGPT_MODEL", "gpt-6-luna");
 
