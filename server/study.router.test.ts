@@ -4,7 +4,7 @@ import type { TrpcContext } from "./_core/context";
 
 const invokeLLMMock = vi.hoisted(() => vi.fn());
 const creditMocks = vi.hoisted(() => ({
-  getWeightedCreditStatus: vi.fn(),
+  getTokenCreditStatus: vi.fn(),
   reserveAICredits: vi.fn(),
   settleAICredits: vi.fn(),
   releaseAICreditReservation: vi.fn(),
@@ -60,7 +60,7 @@ const completeAnswers = {
 describe("study AI procedures", () => {
   beforeEach(() => {
     invokeLLMMock.mockReset();
-    creditMocks.getWeightedCreditStatus.mockReset();
+    creditMocks.getTokenCreditStatus.mockReset();
     creditMocks.reserveAICredits.mockReset().mockResolvedValue({
       operationKey: "test-operation", operationId: 1, walletId: 1, freeDayId: null, reservedCredits: 25_000,
     });
@@ -150,7 +150,7 @@ describe("study AI procedures", () => {
     expect(dbMocks.addConversationMessage).toHaveBeenCalledTimes(2);
   });
 
-  it("blocks an AI request when the weighted-credit wallet has insufficient balance", async () => {
+  it("blocks an AI request when the token-quota wallet has insufficient balance", async () => {
     creditMocks.reserveAICredits.mockRejectedValueOnce(new Error("INSUFFICIENT_AI_CREDITS"));
     const caller = appRouter.createCaller(createContext());
     await expect(caller.study.chat({ message: "برای امروز چه برنامه‌ای پیشنهاد می‌کنی؟" }))
