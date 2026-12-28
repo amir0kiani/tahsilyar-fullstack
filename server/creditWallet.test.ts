@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { weightedCredits } from "./creditWallet";
+import { totalTokenUsage } from "./creditWallet";
 
-describe("weighted AI credits", () => {
-  it("weights each output token five times more than input", () => {
-    expect(weightedCredits(100, 20)).toBe(200);
+describe("token-based AI quota", () => {
+  it("charges one quota unit per input and output token", () => {
+    expect(totalTokenUsage(100, 20)).toBe(120);
   });
 
   it("supports input-only and output-only usage", () => {
-    expect(weightedCredits(250, 0)).toBe(250);
-    expect(weightedCredits(0, 100)).toBe(500);
+    expect(totalTokenUsage(250, 0)).toBe(250);
+    expect(totalTokenUsage(0, 100)).toBe(100);
   });
 
   it("rejects negative, fractional, and unsafe token counts", () => {
-    expect(() => weightedCredits(-1, 0)).toThrow();
-    expect(() => weightedCredits(1.5, 0)).toThrow();
-    expect(() => weightedCredits(Number.MAX_SAFE_INTEGER, 1)).toThrow();
+    expect(() => totalTokenUsage(-1, 0)).toThrow();
+    expect(() => totalTokenUsage(1.5, 0)).toThrow();
+    expect(() => totalTokenUsage(Number.MAX_SAFE_INTEGER, 1)).toThrow();
   });
 });
