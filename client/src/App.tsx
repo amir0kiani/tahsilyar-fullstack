@@ -288,7 +288,7 @@ function AppShell() {
         <div className="billing-checkout-copy">
           <span className="billing-eyebrow">کیف اعتبار هوشمند</span>
           <h2>{billingQuery.data?.isPlus ? "اشتراک پلاس فعال است" : "اعتبار هوشمند تحصیل‌یار"}</h2>
-          <p>{billingQuery.data ? `موجودی قابل استفاده: ${billingQuery.data.availableCredits.toLocaleString("fa-IR")} واحد اعتبار وزنی` : "وضعیت اعتبارت را ببین و در صورت نیاز اشتراک بگیر."}</p>
+          <p>{billingQuery.data ? `موجودی قابل استفاده: ${billingQuery.data.availableCredits.toLocaleString("fa-IR")} توکن` : "وضعیت اعتبارت را ببین و در صورت نیاز اشتراک بگیر."}</p>
         </div>
         <div className="billing-checkout-actions">
           <button type="button" onClick={() => navigate("billing")}>مدیریت اشتراک و اعتبار</button>
@@ -322,24 +322,24 @@ function BillingScreen({ status, isLoading, isCheckoutPending, onBuy, onRefresh 
     <section className="billing-checkout-card">
       <div className="billing-checkout-copy"><span className="billing-eyebrow">{status?.isPlus ? "اشتراک پلاس" : "نسخه رایگان"}</span>
         <h2>{status?.isPlus ? "اعتبار پلاس" : "کیف اعتبار رایگان"}</h2>
-        <p>{isLoading ? "در حال دریافت وضعیت اعتبار..." : `${(status?.availableCredits ?? 0).toLocaleString("fa-IR")} واحد اعتبار وزنی قابل استفاده`}</p>
+        <p>{isLoading ? "در حال دریافت وضعیت اعتبار..." : `${(status?.availableCredits ?? 0).toLocaleString("fa-IR")} توکن قابل استفاده`}</p>
         <div className="plus-quota-list">
-          <span>اعتبار رزروشده: {(status?.reservedCredits ?? 0).toLocaleString("fa-IR")}</span>
+          <span>توکن رزروشده: {(status?.reservedCredits ?? 0).toLocaleString("fa-IR")}</span>
           <span>روزهای فعال رایگان باقی‌مانده: {(status?.freeActiveDaysRemaining ?? 7).toLocaleString("fa-IR")} از ۷</span>
           <span>پایان چرخه رایگان: {formatDate(status?.freeCycleEndsAt)}</span>
           {status?.isPlus && <span>پایان اشتراک فعال: {formatDate(status.entitlementEndsAt)}</span>}
-          {!!status?.queuedEntitlements?.length && <span>اشتراک‌های در صف: {status.queuedEntitlements.map((item) => `${item.planCode === "plus_monthly" ? "ماهانه" : "سه‌ماهه"} · ${item.grantedCredits.toLocaleString("fa-IR")} اعتبار`).join("، ")}</span>}
+          {!!status?.queuedEntitlements?.length && <span>اشتراک‌های در صف: {status.queuedEntitlements.map((item) => `${item.planCode === "plus_monthly" ? "ماهانه" : "سه‌ماهه"} · ${item.grantedCredits.toLocaleString("fa-IR")} توکن`).join("، ")}</span>}
         </div>
       </div>
     </section>
     <div className="section-heading compact-heading"><div><p className="eyebrow">طرح‌های اشتراک</p><h2>اعتبار بیشتر، دسترسی پایدارتر</h2></div></div>
     <div className="dashboard-grid">
       <article className="today-card card"><div className="card-head"><span className="soft-icon mint"><Icon name="bolt" size={20}/></span><span className="status-tag">ماهانه</span></div>
-        <h3>۱٬۵۰۰٬۰۰۰ واحد اعتبار وزنی</h3><div className="today-stat"><strong>۱۸۹٬۰۰۰</strong><span>تومان / یک ماه</span></div>
+        <h3>۱٬۵۰۰٬۰۰۰ توکن</h3><div className="today-stat"><strong>۱۸۹٬۰۰۰</strong><span>تومان / یک ماه</span></div>
         <button className="primary-button" disabled={isCheckoutPending} onClick={() => onBuy("plus_monthly")}>خرید اشتراک ماهانه</button>
       </article>
       <article className="today-card card"><div className="card-head"><span className="soft-icon blue"><Icon name="bolt" size={20}/></span><span className="status-tag">سه‌ماهه</span></div>
-        <h3>۴٬۵۰۰٬۰۰۰ واحد اعتبار وزنی</h3><div className="today-stat"><strong>۵۰۹٬۰۰۰</strong><span>تومان / سه ماه</span></div>
+        <h3>۴٬۵۰۰٬۰۰۰ توکن</h3><div className="today-stat"><strong>۵۰۹٬۰۰۰</strong><span>تومان / سه ماه</span></div>
         <button className="primary-button" disabled={isCheckoutPending} onClick={() => onBuy("plus_quarterly")}>خرید اشتراک سه‌ماهه</button>
       </article>
     </div>
