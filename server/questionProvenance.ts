@@ -42,6 +42,8 @@ function hasTraceableSourceUrl(value?: string | null): boolean {
 export function isQuestionEligibleForBank(question: QuestionProvenanceFields): boolean {
   const normalized = normalizeQuestionProvenance(question);
   if (normalized.verificationStatus !== "verified") return false;
+  // Legacy disqualifying labels must never be overridden by an explicit verified flag.
+  if (normalized.sourceStatus === "sample-authored" || normalized.sourceStatus === "pending-review") return false;
   if (!normalized.prompt?.trim() || normalized.prompt.trim().length <= 8) return false;
   if (!Array.isArray(normalized.options) || normalized.options.length !== 4 || normalized.options.some((option) => typeof option !== "string" || !option.trim())) return false;
   if (!Number.isInteger(normalized.correctIndex) || normalized.correctIndex! < 0 || normalized.correctIndex! >= 4) return false;
