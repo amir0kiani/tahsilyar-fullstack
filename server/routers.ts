@@ -10,7 +10,7 @@ import { addConversationMessage, createStudyPlan, getLatestStudyPlan, getStudyPl
 import { buildStudentContext } from "./aiContext";
 
 import { createZarinpalCheckout } from "./zarinpal";
-import { getWeightedCreditStatus, reserveAICredits, settleAICredits, releaseAICreditReservation, markAICreditOperationUnknown, type MeteredFeature } from "./creditWallet";
+import { getTokenCreditStatus, reserveAICredits, settleAICredits, releaseAICreditReservation, markAICreditOperationUnknown, type MeteredFeature } from "./creditWallet";
 
 
 async function invokeMeteredLLM(userId: number, featureKey: MeteredFeature, params: Parameters<typeof invokeLLM>[0]) {
@@ -312,7 +312,7 @@ export const appRouter = router({
     })).mutation(async ({ ctx, input }) => upsertStudentProfile({ userId: ctx.user.id, name: input.name, email: input.email ?? ctx.user.email ?? undefined, answers: input.answers })),
   }),
   billing: router({
-    creditStatus: protectedProcedure.query(({ ctx }) => getWeightedCreditStatus(ctx.user.id)),
+    creditStatus: protectedProcedure.query(({ ctx }) => getTokenCreditStatus(ctx.user.id)),
     checkout: protectedProcedure.input(z.object({ planCode: z.enum(["plus_monthly", "plus_quarterly"]) }))
       .mutation(async ({ ctx, input }) => {
         try {
