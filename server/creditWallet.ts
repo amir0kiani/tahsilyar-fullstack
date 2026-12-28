@@ -6,7 +6,7 @@ import {
 } from "../drizzle/schema";
 import { getDb } from "./db";
 
-export const FREE_DAILY_CREDITS = 40_000;
+export const FREE_DAILY_TOKENS = 40_000;
 export const FREE_ACTIVE_DAYS = 7;
 export const FREE_CYCLE_DAYS = 30;
 
@@ -27,11 +27,11 @@ function addCalendarMonths(date: Date, months: number) {
   return result;
 }
 
-export function weightedCredits(inputTokens: number, outputTokens: number) {
+export function totalTokenUsage(inputTokens: number, outputTokens: number) {
   if (!Number.isSafeInteger(inputTokens) || !Number.isSafeInteger(outputTokens) || inputTokens < 0 || outputTokens < 0) {
     throw new Error("Invalid token usage returned by AI provider");
   }
-  const total = inputTokens + outputTokens * 5;
+  const total = inputTokens + outputTokens;
   if (!Number.isSafeInteger(total)) throw new Error("AI credit calculation overflow");
   return total;
 }
@@ -60,7 +60,7 @@ export async function reserveAICredits(args: {
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   const now = args.now ?? new Date();
-  const reserve = weightedCredits(args.estimatedInputTokens, args.maxOutputTokens);
+  const reserve = totalTokenUsage(args.estimatedInputTokens, args.maxOutputTokens);
   if (reserve <= 0) throw new Error("A positive credit reservation is required");
   const operationKey = randomUUID();
 
@@ -107,13 +107,13 @@ export async function reserveAICredits(args: {
         const dayEnd = addDays(dayStart, 1);
         const [createdWallet] = await tx.insert(creditWallets).values({
           userId: args.userId, walletType: "free", cycleStartedAt: dayStart, cycleEndsAt: dayEnd,
-          balanceCredits: FREE_DAILY_CREDITS, reservedCredits: 0, status: "active",
+          balanceCredits: FREE_DAILY_TOKENS, reservedCredits: 0, status: "active",
         });
         const [loadedWallet] = await tx.select().from(creditWallets).where(eq(creditWallets.id, Number(createdWallet.insertId))).limit(1);
         await tx.insert(creditLedger).values({
           walletId: loadedWallet.id, eventKey: "grant:free:" + args.userId + ":" + dayKey, eventType: "grant",
-          deltaBalance: FREE_DAILY_CREDITS, deltaReserved: 0,
-          balanceAfter: FREE_DAILY_CREDITS, reservedAfter: 0,
+          deltaBalance: FREE_DAILY_TOKENS, deltaReserved: 0,
+          balanceAfter: FREE_DAILY_TOKENS, reservedAfter: 0,
         });
         wallet = loadedWallet;
         freeDayId = day.id;
@@ -150,7 +150,7 @@ export async function settleAICredits(args: {
 }) {
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
-  const actual = weightedCredits(args.inputTokens, args.outputTokens);
+  const actual = totalTokenUsage(args.inputTokens, args.outputTokens);
   return db.transaction(async (tx) => {
     const [operation] = await tx.select().from(creditOperations)
       .where(eq(creditOperations.operationKey, args.operationKey)).limit(1).for("update");
@@ -235,7 +235,7 @@ export async function releaseAICreditReservation(operationKey: string, failureCo
   });
 }
 
-export async function getWeightedCreditStatus(userId: number, now = new Date()) {
+export async function getTokenCreditStatus(userId: number, now = new Date()) {
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   await advanceCreditEntitlements(userId, now);

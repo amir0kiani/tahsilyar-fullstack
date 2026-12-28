@@ -328,7 +328,7 @@ export const aiUsageDaily = mysqlTable("ai_usage_daily", {
 }));
 
 
-// Weighted AI credit wallet v2. Legacy monetization tables remain read-only for history.
+// Token-based AI quota wallet. Legacy monetization tables remain read-only for history.
 export const creditEntitlements = mysqlTable("credit_entitlements", {
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull(),
