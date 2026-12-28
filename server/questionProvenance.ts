@@ -23,7 +23,22 @@ export function normalizeQuestionProvenance<T extends QuestionProvenanceFields>(
   return { ...question, verificationStatus };
 }
 
-/** A verified question needs a traceable source URL or a specific numbered source item. A timestamp alone is not evidence. */
+/** Reject malformed and reserved example URLs; a URL must identify a real HTTP(S) source. */
+function hasTraceableSourceUrl(value?: string | null): boolean {
+  if (!value?.trim()) return false;
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== "https:" && url.protocol !== "http:") return false;
+    if (!url.hostname.includes(".") || url.hostname === "localhost") return false;
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (["example.com", "example.org", "example.net", "example.edu", "example.invalid", "example.test"].includes(host)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A verified question needs complete answer content and a traceable source URL or numbered source item. */
 export function isQuestionEligibleForBank(question: QuestionProvenanceFields): boolean {
   const normalized = normalizeQuestionProvenance(question);
   if (normalized.verificationStatus !== "verified") return false;
@@ -32,7 +47,7 @@ export function isQuestionEligibleForBank(question: QuestionProvenanceFields): b
   if (!Number.isInteger(normalized.correctIndex) || normalized.correctIndex! < 0 || normalized.correctIndex! >= 4) return false;
   if (!normalized.explanation?.trim() || normalized.explanation.trim().length <= 5) return false;
   if (!normalized.sourceTitle?.trim() || !normalized.reviewerNote?.trim()) return false;
-  const hasUrl = Boolean(normalized.sourceUrl?.trim());
+  const hasUrl = hasTraceableSourceUrl(normalized.sourceUrl);
   const reference = normalized.sourceQuestionNumber?.trim() ?? "";
   const hasSpecificNumberedReference = /[0-9۰-۹]/.test(reference) && !/گزیده|شماره اصلی.*مشخص نیست/i.test(reference);
   return hasUrl || hasSpecificNumberedReference;
