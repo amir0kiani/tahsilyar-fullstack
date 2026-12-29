@@ -138,7 +138,24 @@ export async function confirmStudyPlanDraft(input: { userId: number; draftId: nu
     await tx.delete(studyPlans).where(and(eq(studyPlans.userId, input.userId), ne(studyPlans.id, input.draftId)));
     await tx.update(studyPlans).set({ status: "active" })
       .where(and(eq(studyPlans.id, input.draftId), eq(studyPlans.userId, input.userId), eq(studyPlans.status, "draft")));
-    return { planId: input.draftId };
+    const sessions = await tx.select().from(studySessions)
+      .where(and(eq(studySessions.planId, input.draftId), eq(studySessions.userId, input.userId)))
+      .orderBy(asc(studySessions.id));
+    return { ...draft, status: "active" as const, sessions };
+  });
+}
+
+export async function discardStudyPlanDraft(input: { userId: number; draftId: number }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  return db.transaction(async (tx) => {
+    const drafts = await tx.select({ id: studyPlans.id }).from(studyPlans)
+      .where(and(eq(studyPlans.id, input.draftId), eq(studyPlans.userId, input.userId), eq(studyPlans.status, "draft")))
+      .limit(1);
+    if (!drafts.length) return false;
+    await tx.delete(studySessions).where(and(eq(studySessions.planId, input.draftId), eq(studySessions.userId, input.userId)));
+    await tx.delete(studyPlans).where(and(eq(studyPlans.id, input.draftId), eq(studyPlans.userId, input.userId), eq(studyPlans.status, "draft")));
+    return true;
   });
 }
 
