@@ -17,6 +17,8 @@ const dbMocks = vi.hoisted(() => ({
   addConversationMessage: vi.fn(),
   upsertStudentProfile: vi.fn(),
   createStudyPlan: vi.fn(),
+  createStudyPlanDraft: vi.fn(),
+  confirmStudyPlanDraft: vi.fn(),
   getLatestStudyPlan: vi.fn(),
   getStudyPlanById: vi.fn(),
   getAcademicMastery: vi.fn(),
@@ -79,6 +81,10 @@ describe("study AI procedures", () => {
     dbMocks.upsertStudentProfile.mockResolvedValue(undefined);
     dbMocks.createStudyPlan.mockReset();
     dbMocks.createStudyPlan.mockResolvedValue({ planId: 99 });
+    dbMocks.createStudyPlanDraft.mockReset();
+    dbMocks.createStudyPlanDraft.mockResolvedValue({ planId: 100 });
+    dbMocks.confirmStudyPlanDraft.mockReset();
+    dbMocks.confirmStudyPlanDraft.mockResolvedValue({ planId: 100 });
     dbMocks.getLatestStudyPlan.mockReset();
     dbMocks.getLatestStudyPlan.mockImplementation(async () => {
       const calls = dbMocks.createStudyPlan.mock.calls;
@@ -96,8 +102,9 @@ describe("study AI procedures", () => {
     });
     dbMocks.getStudyPlanById.mockReset();
     dbMocks.getStudyPlanById.mockImplementation(async (_userId: number, _planId: number) => {
-      const calls = dbMocks.createStudyPlan.mock.calls;
-      const latest = calls[calls.length - 1]?.[0];
+      const draftCalls = dbMocks.createStudyPlanDraft.mock.calls;
+      const normalCalls = dbMocks.createStudyPlan.mock.calls;
+      const latest = _planId === 100 ? draftCalls[draftCalls.length - 1]?.[0] : normalCalls[normalCalls.length - 1]?.[0];
       if (!latest) return null;
       return {
         id: _planId,
@@ -193,7 +200,8 @@ describe("study AI procedures", () => {
     expect(result.title).toBe("برنامهٔ هفتگی ثبت‌شده");
     expect(result.sessions[0].subject).toBe("BIO-01|زیست‌شناسی");
     expect(new Set(result.sessions.map((session) => session.day)).size).toBe(7);
-    expect(dbMocks.createStudyPlan).toHaveBeenCalledOnce();
+    expect(dbMocks.createStudyPlanDraft).toHaveBeenCalledOnce();
+    expect(dbMocks.createStudyPlan).not.toHaveBeenCalled();
     expect(dbMocks.upsertStudentProfile).toHaveBeenCalledWith(expect.objectContaining({ userId: 42 }));
     expect(invokeLLMMock.mock.calls[0][0].responseFormat).toBeDefined();
     expect(invokeLLMMock.mock.calls[0][0].messages[0].content).not.toContain("## اطلاعات تحصیلی ثبت‌شده");
