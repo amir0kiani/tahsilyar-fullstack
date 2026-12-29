@@ -256,7 +256,7 @@ function AppShell() {
       startLogin();
       return;
     }
-    const answers = { ...Object.fromEntries(Object.entries(effectiveAnswers).map(([index, answer]) => [plannerSteps[Number(index)]?.title ?? index, answer])), "بازبینی": "اطلاعات توسط دانش‌آموز بازبینی شد." };
+    const answers = { ...Object.fromEntries(Object.entries(effectiveAnswers).map(([index, answer]) => [plannerSteps[Number(index)]?.title ?? index, answer])), "شرایط فردی": effectiveAnswers[4] ?? "", "بازبینی": "اطلاعات توسط دانش‌آموز بازبینی شد." };
     try {
       await profileSaveMutation.mutateAsync({ name: user.name, email: user.email || undefined, answers });
       setUser((current) => current ? { ...current, answers } : current);
