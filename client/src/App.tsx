@@ -177,6 +177,7 @@ function AppShell() {
   const chatHistoryQuery = trpc.study.chatHistory.useQuery(undefined, { enabled: auth.isAuthenticated, retry: false });
   const planMutation = trpc.study.generatePlan.useMutation();
   const confirmPlanMutation = trpc.study.confirmPlan.useMutation();
+  const discardPlanDraftMutation = trpc.study.discardPlanDraft.useMutation();
   const sessionStatusMutation = trpc.study.setSessionCompleted.useMutation();
   const billingQuery = trpc.billing.creditStatus.useQuery(undefined, { enabled: auth.isAuthenticated, retry: false });
   const checkoutMutation = trpc.billing.checkout.useMutation();
@@ -290,6 +291,21 @@ function AppShell() {
     }
   };
 
+  const cancelNewPlan = async () => {
+    if (draftPlan?.id) {
+      try {
+        await discardPlanDraftMutation.mutateAsync({ draftId: draftPlan.id });
+      } catch (error) {
+        console.error("[Study] Draft cancellation failed:", error);
+        showToast("حذف پیش‌نمایش انجام نشد؛ برنامهٔ فعلی تغییری نکرد.");
+        return;
+      }
+    }
+    setDraftPlan(null);
+    setPlannerStep(0);
+    navigate("schedule");
+  };
+
   const sendMessage = () => {
     const value = chatInput.trim();
     if (!value || chatMutation.isPending) return;
@@ -317,7 +333,7 @@ function AppShell() {
   const userName = user.name || "کاربر";
   const userGrade = user.answers["پایه و رشته"] || "ثبت نشده";
   return <div className="app-frame" dir="rtl"><aside className="sidebar"><div className="sidebar-logo"><LogoMark /></div><div className="sidebar-greeting"><span>فضای شخصی تو</span><strong>{userName}</strong></div><nav className="main-nav"><p className="nav-label">منوی اصلی</p>{navItems.map((item) => <button key={item.id} className={`nav-item ${screen === item.id ? "active" : ""}`} onClick={() => navigate(item.id)}><Icon name={item.icon} size={21} filled={screen === item.id} /><span>{item.label}</span>{item.id === "companion" && <i className="nav-dot" />}</button>)}</nav><div className="sidebar-bottom"><div className="mini-support"><div className="support-icon"><Icon name="favorite" size={18} filled /></div><div><strong>اطلاعاتت را کامل کن</strong><span>تا پاسخ دقیق بگیری</span></div><Icon name="arrow_back" size={16} /></div><button className="profile-mini" onClick={() => navigate("profile")}><span className="avatar">{getInitial(user.name)}</span><span><strong>{userName}</strong><small>{userGrade}</small></span><Icon name="more_horiz" size={20} /></button></div></aside>
-    <main className="main-area"><header className="topbar"><div className="topbar-mobile-logo"><LogoMark compact /></div><div className="breadcrumbs"><span>تحصیل‌یار</span><Icon name="chevron_left" size={17} /><strong>{navItems.find((item) => item.id === screen)?.label}</strong></div><div className="topbar-actions"><button className="icon-button" aria-label="تغییر حالت شب" onClick={toggleTheme}><Icon name={theme === "dark" ? "dark_mode" : "light_mode"} size={21} filled /></button><button className="icon-button notification-button" onClick={() => showToast("هنوز یادآوری ثبت نشده است.")}><Icon name="notifications" size={21} filled /></button></div></header><div className="page-content">
+    <main className="main-area"><header className="topbar"><div className="topbar-mobile-logo"><LogoMark compact /></div><div className="breadcrumbs"><span>تحصیل‌یار</span><Icon name="chevron_left" size={17} /><strong>{navItems.find((item) => item.id === screen)?.label ?? (screen === "planner" ? "برنامه‌ریزی جدید" : "")}</strong></div><div className="topbar-actions"><button className="icon-button" aria-label="تغییر حالت شب" onClick={toggleTheme}><Icon name={theme === "dark" ? "dark_mode" : "light_mode"} size={21} filled /></button><button className="icon-button notification-button" onClick={() => showToast("هنوز یادآوری ثبت نشده است.")}><Icon name="notifications" size={21} filled /></button></div></header><div className="page-content">
       {screen === "home" && auth.isAuthenticated && <section className="billing-checkout-card" dir="rtl">
         <div className="billing-checkout-copy">
           <span className="billing-eyebrow">کیف اعتبار هوشمند</span>
@@ -330,7 +346,7 @@ function AppShell() {
       </section>}
 
       {screen === "home" && <HomeScreen navigate={navigate} userName={userName} plan={generatedPlan} completed={completed} onComplete={toggleSession} showToast={showToast} deviceDate={deviceDateLabel} />}
-      {screen === "planner" && <StudyPlanWizard step={plannerStep} answers={plannerAnswers} draftPlan={draftPlan} isGenerating={planMutation.isPending} isConfirming={confirmPlanMutation.isPending} onAnswer={(value) => setPlannerAnswers((old) => ({ ...old, [plannerStep]: value }))} onBack={() => { if (draftPlan) return; setPlannerStep((step) => Math.max(0, step - 1)); }} onGoToStep={(target) => setPlannerStep(target)} onNext={handlePlannerNext} onConfirm={confirmNewPlan} onCancel={() => { setDraftPlan(null); setPlannerStep(0); navigate("schedule"); }} />}
+      {screen === "planner" && <StudyPlanWizard step={plannerStep} answers={plannerAnswers} draftPlan={draftPlan} isGenerating={planMutation.isPending} isConfirming={confirmPlanMutation.isPending} onAnswer={(value) => setPlannerAnswers((old) => ({ ...old, [plannerStep]: value }))} onBack={() => { if (draftPlan) return; setPlannerStep((step) => Math.max(0, step - 1)); }} onGoToStep={(target) => setPlannerStep(target)} onNext={handlePlannerNext} onConfirm={confirmNewPlan} onCancel={() => { void cancelNewPlan(); }} />}
       {screen === "companion" && <CompanionScreen step={plannerStep} current={currentPlanner} answers={plannerAnswers} answered={answeredProfile} messages={messages} chatInput={chatInput} planRange={planRange} onPlanRangeChange={setPlanRange} onChatInput={setChatInput} onSendMessage={sendMessage} isSending={chatMutation.isPending} onAnswer={(answer) => { if (answer) setPlannerAnswers((old) => ({ ...old, [plannerStep]: answer })); else if (plannerStep > 0) setPlannerStep((step) => step - 1); }} onNext={(answer?: string) => handlePlannerNext(answer)} isGenerating={planMutation.isPending} newPlanMode={newPlanMode} onStartNewPlan={() => { setPlannerStep(0); setDraftPlan(null); navigate("planner"); }} onCancelNewPlan={() => setNewPlanMode(false)} onGeneratedNewPlan={(plan, answers) => { setGeneratedPlan(plan); setPlannerAnswers(answers); setNewPlanMode(false); setScreen("schedule"); showToast("برنامهٔ جدید در تب برنامهٔ درسی ذخیره شد."); }} onClearChat={() => { clearChatMutation.mutate(undefined, { onSuccess: () => { setMessages([]); showToast("چت قدیمی حذف شد."); }, onError: () => showToast("حذف چت انجام نشد؛ دوباره تلاش کن.") }); }} isClearingChat={clearChatMutation.isPending} />}
       {screen === "progress" && <ProgressScreen plan={generatedPlan} completed={completed} answers={user.answers} />}
       {screen === "schedule" && <ScheduleScreen plan={generatedPlan} completed={completed} onToggle={toggleSession} showToast={showToast} deviceDate={deviceDateLabel} onAddCalendar={addCurrentPlanToCalendar} onNewPlan={() => { setPlannerStep(0); setDraftPlan(null); navigate("planner"); }} />}
