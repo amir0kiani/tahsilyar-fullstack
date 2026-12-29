@@ -6,7 +6,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { TRPCError } from "@trpc/server";
-import { addConversationMessage, createStudyPlan, createStudyPlanDraft, confirmStudyPlanDraft, getLatestStudyPlan, getStudyPlanById, getOrCreateConversation, getRecentConversationMessages, getStudentProfile, getStudentContextSnapshot, setStudySessionCompleted, upsertStudentProfile, clearConversation, saveExamAttempt, getExamHistory, getAcademicMastery, getAssessmentCatalog, getAssessmentQuestions, getStudentLessonProgress, setStudentLessonProgress, getAdminOverview, getAdminUsers } from "./db";
+import { addConversationMessage, createStudyPlan, createStudyPlanDraft, confirmStudyPlanDraft, discardStudyPlanDraft, getLatestStudyPlan, getStudyPlanById, getOrCreateConversation, getRecentConversationMessages, getStudentProfile, getStudentContextSnapshot, setStudySessionCompleted, upsertStudentProfile, clearConversation, saveExamAttempt, getExamHistory, getAcademicMastery, getAssessmentCatalog, getAssessmentQuestions, getStudentLessonProgress, setStudentLessonProgress, getAdminOverview, getAdminUsers } from "./db";
 import { buildStudentContext } from "./aiContext";
 
 import { createZarinpalCheckout } from "./zarinpal";
@@ -546,15 +546,22 @@ export const appRouter = router({
         try {
           const confirmed = await confirmStudyPlanDraft({ userId: ctx.user.id, draftId: input.draftId });
           if (!confirmed) throw new TRPCError({ code: "NOT_FOUND", message: "پیش‌نمایش برنامه پیدا نشد یا دیگر قابل تأیید نیست." });
-          const activePlan = await getStudyPlanById(ctx.user.id, confirmed.planId);
-          if (!activePlan || activePlan.status !== "active") {
-            throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "تأیید برنامه کامل نشد؛ وضعیت برنامه را دوباره بررسی کن." });
-          }
-          return activePlan;
+          if (confirmed.status !== "active") throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "وضعیت برنامه پس از تأیید معتبر نیست." });
+          return confirmed;
         } catch (error) {
           if (error instanceof TRPCError) throw error;
           console.error("[Study] Confirming plan draft failed:", error);
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "جایگزینی برنامه انجام نشد؛ برنامهٔ قبلی حفظ شد." });
+        }
+      }),
+    discardPlanDraft: protectedProcedure
+      .input(z.object({ draftId: z.number().int().positive() }))
+      .mutation(async ({ input, ctx }) => {
+        try {
+          return { discarded: await discardStudyPlanDraft({ userId: ctx.user.id, draftId: input.draftId }) };
+        } catch (error) {
+          console.error("[Study] Discarding plan draft failed:", error);
+          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "حذف پیش‌نمایش انجام نشد؛ برنامهٔ فعلی تغییری نکرد." });
         }
       }),
   }),
