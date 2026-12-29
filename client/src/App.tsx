@@ -298,6 +298,8 @@ function AppShell() {
         return;
       }
     }
+    const latest = await latestPlanQuery.refetch();
+    if (latest.data) setGeneratedPlan(latest.data as GeneratedPlan);
     setDraftPlan(null);
     setPlannerStep(0);
     navigate("schedule");
