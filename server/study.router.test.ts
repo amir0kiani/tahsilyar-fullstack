@@ -88,6 +88,8 @@ describe("study AI procedures", () => {
     dbMocks.confirmStudyPlanDraft.mockResolvedValue({ id: 100, status: "active", sessions: [] });
     dbMocks.discardStudyPlanDraft.mockReset();
     dbMocks.discardStudyPlanDraft.mockResolvedValue(true);
+    dbMocks.discardStudyPlanDraft.mockReset();
+    dbMocks.discardStudyPlanDraft.mockResolvedValue(true);
     dbMocks.getLatestStudyPlan.mockReset();
     dbMocks.getLatestStudyPlan.mockImplementation(async () => {
       const calls = dbMocks.createStudyPlan.mock.calls;
@@ -111,6 +113,7 @@ describe("study AI procedures", () => {
       if (!latest) return null;
       return {
         id: _planId,
+        status: _planId === 100 ? "draft" : "active",
         title: latest.title,
         summary: latest.summary,
         focusTip: latest.focusTip,
@@ -204,6 +207,7 @@ describe("study AI procedures", () => {
     expect(result.sessions[0].subject).toBe("BIO-01|زیست‌شناسی");
     expect(new Set(result.sessions.map((session) => session.day)).size).toBe(7);
     expect(dbMocks.createStudyPlanDraft).toHaveBeenCalledOnce();
+    expect(dbMocks.confirmStudyPlanDraft).not.toHaveBeenCalled();
     expect(dbMocks.createStudyPlan).not.toHaveBeenCalled();
     expect(dbMocks.upsertStudentProfile).toHaveBeenCalledWith(expect.objectContaining({ userId: 42 }));
     expect(invokeLLMMock.mock.calls[0][0].responseFormat).toBeDefined();
