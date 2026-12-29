@@ -379,7 +379,7 @@ function NewPlanPanel({ answers, userName, onCancel, onGenerated }: { answers: R
   const canGenerate = Boolean(hours.trim() && examGoal.trim());
   const generate = () => {
     if (!canGenerate || planMutation.isPending) return;
-    if (!window.confirm("با تأیید ساخت برنامهٔ جدید، برنامهٔ درسی فعلی‌ات حذف و با برنامهٔ جدید جایگزین می‌شود. آیا ادامه می‌دهی؟")) return;
+    if (!window.confirm("با تأیید ساخت برنامهٔ جدید، اگر برنامهٔ درسی فعلی داشته باشی حذف و با برنامهٔ جدید جایگزین می‌شود. آیا ادامه می‌دهی؟")) return;
     const nextAnswers = { ...answers, 2: hours.trim(), 5: examGoal.trim() };
     const namedAnswers = Object.fromEntries(Object.entries(nextAnswers).map(([index, answer]) => [plannerSteps[Number(index)]?.title ?? index, answer]));
     planMutation.mutate({ answers: namedAnswers, planRange: range }, { onSuccess: (plan) => onGenerated(plan as GeneratedPlan, nextAnswers), onError: () => undefined });
