@@ -19,6 +19,7 @@ const dbMocks = vi.hoisted(() => ({
   createStudyPlan: vi.fn(),
   createStudyPlanDraft: vi.fn(),
   confirmStudyPlanDraft: vi.fn(),
+  discardStudyPlanDraft: vi.fn(),
   getLatestStudyPlan: vi.fn(),
   getStudyPlanById: vi.fn(),
   getAcademicMastery: vi.fn(),
@@ -84,7 +85,9 @@ describe("study AI procedures", () => {
     dbMocks.createStudyPlanDraft.mockReset();
     dbMocks.createStudyPlanDraft.mockResolvedValue({ planId: 100 });
     dbMocks.confirmStudyPlanDraft.mockReset();
-    dbMocks.confirmStudyPlanDraft.mockResolvedValue({ planId: 100 });
+    dbMocks.confirmStudyPlanDraft.mockResolvedValue({ id: 100, status: "active", sessions: [] });
+    dbMocks.discardStudyPlanDraft.mockReset();
+    dbMocks.discardStudyPlanDraft.mockResolvedValue(true);
     dbMocks.getLatestStudyPlan.mockReset();
     dbMocks.getLatestStudyPlan.mockImplementation(async () => {
       const calls = dbMocks.createStudyPlan.mock.calls;
@@ -206,6 +209,26 @@ describe("study AI procedures", () => {
     expect(invokeLLMMock.mock.calls[0][0].responseFormat).toBeDefined();
     expect(invokeLLMMock.mock.calls[0][0].messages[0].content).not.toContain("## اطلاعات تحصیلی ثبت‌شده");
     expect(invokeLLMMock.mock.calls[0][0].messages[1].content).toContain("پاسخ‌های فرم برنامه‌ریزی");
+  });
+
+  it("does not replace the active plan during generation and only activates a draft after explicit confirmation", async () => {
+    const caller = appRouter.createCaller(createContext());
+    const confirmed = await caller.study.confirmPlan({ draftId: 100 });
+    expect(dbMocks.confirmStudyPlanDraft).toHaveBeenCalledWith({ userId: 42, draftId: 100 });
+    expect(confirmed.status).toBe("active");
+  });
+
+  it("does not allow a user to confirm another user's draft", async () => {
+    dbMocks.confirmStudyPlanDraft.mockResolvedValueOnce(undefined);
+    const caller = appRouter.createCaller(createContext());
+    await expect(caller.study.confirmPlan({ draftId: 100 })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(dbMocks.confirmStudyPlanDraft).toHaveBeenCalledWith({ userId: 42, draftId: 100 });
+  });
+
+  it("discards only the authenticated user's unconfirmed draft", async () => {
+    const caller = appRouter.createCaller(createContext());
+    await expect(caller.study.discardPlanDraft({ draftId: 100 })).resolves.toEqual({ discarded: true });
+    expect(dbMocks.discardStudyPlanDraft).toHaveBeenCalledWith({ userId: 42, draftId: 100 });
   });
 
   it("uses the persisted structured plan as the exact content of a weekly chat plan update", async () => {
