@@ -85,6 +85,10 @@ export async function createStudyPlan(input: { userId: number; title: string; su
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   return db.transaction(async (tx) => {
+    // Replace the user's previous plan only after the new plan has been fully generated
+    // and the client has explicitly confirmed replacement.
+    await tx.delete(studySessions).where(eq(studySessions.userId, input.userId));
+    await tx.delete(studyPlans).where(eq(studyPlans.userId, input.userId));
     const planResult = await tx.insert(studyPlans).values({ userId: input.userId, title: input.title, summary: input.summary, focusTip: input.focusTip, inputSnapshot: input.inputSnapshot });
     const planId = Number(planResult[0].insertId);
     if (input.sessions.length) {
