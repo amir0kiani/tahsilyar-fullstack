@@ -488,6 +488,14 @@ describe("curriculum and assessment question bank", () => {
       ...Array.from({ length: 5 }, (_, index) => ({
         track: "انسانی", grade: "یازدهم", subject: "ریاضی و آمار",
         chapter: "گزاره‌ها و ترکیب گزاره‌ها", sourceStatus: "reviewed",
+        prompt: `سؤال معتبر آزمایشی شماره ${index + 1} درباره گزاره‌ها چیست؟`,
+        options: ["گزینه الف", "گزینه ب", "گزینه ج", "گزینه د"],
+        correctIndex: 0,
+        explanation: "پاسخ با تعریف و قواعد منطقی گزاره‌ها توضیح داده می‌شود.",
+        sourceTitle: "منبع رسمی درس ریاضی و آمار یازدهم",
+        sourceUrl: "https://www.roshd.ir/",
+        sourceQuestionNumber: `سؤال ${index + 1}`,
+        reviewerNote: "متن و پاسخ با منبع درس تطبیق داده شده است.",
       })),
       {
         track: "انسانی", grade: "یازدهم", subject: "ریاضی و آمار",
@@ -2603,7 +2611,14 @@ describe("curriculum and assessment question bank", () => {
     expect(canonicalizeGrade11AssessmentChapter("انسانی","دین و زندگی","پیشوای اسوه")).toBe(canonicalizeGrade11AssessmentChapter("تجربی","دین و زندگی","پیشوایان اسوه"));
   });
   it("exposes one shared Dini lesson question set in all three track-specific catalogs", () => {
-    const rows=[{track:"عمومی",grade:"یازدهم",subject:"دین و زندگی",chapter:"هدایت الهی",sourceStatus:"reviewed"}];
+    const rows=[{
+      track:"عمومی", grade:"یازدهم", subject:"دین و زندگی", chapter:"هدایت الهی",
+      sourceStatus:"reviewed", prompt:"بر اساس درس هدایت الهی، کدام گزاره درست است؟",
+      options:["گزینه الف","گزینه ب","گزینه ج","گزینه د"], correctIndex:0,
+      explanation:"پاسخ با محتوای درس و مبنای منبع تطبیق داده شده است.",
+      sourceTitle:"کتاب رسمی دین و زندگی یازدهم", sourceUrl:"https://www.roshd.ir/",
+      sourceQuestionNumber:"سؤال ۱", reviewerNote:"سؤال و پاسخ با منبع رسمی درس تطبیق داده شده است."
+    }];
     const catalog=buildGradeSpecificCatalog(rows);
     for(const track of ["انسانی","ریاضی","تجربی"]) {
       const book=catalog.find(b=>b.grade==="یازدهم"&&b.track===track&&b.subject==="دین و زندگی");
@@ -2615,7 +2630,7 @@ describe("curriculum and assessment question bank", () => {
   it("reports complete Dini lesson coverage in all three tracks without cross-track leakage", () => {
     const diniRows = verifiedQuestions
       .filter((question) => question.grade === "یازدهم" && question.subject === "دین و زندگی")
-      .map(({ track, grade, subject, chapter, sourceStatus }) => ({ track, grade, subject, chapter, sourceStatus }));
+      .map((question) => question);
     const catalog = buildGradeSpecificCatalog(diniRows);
 
     for (const track of ["انسانی", "ریاضی", "تجربی"]) {
@@ -2675,7 +2690,7 @@ describe("curriculum and assessment question bank", () => {
 
     const rows = verifiedQuestions
       .filter((question) => question.grade === "یازدهم" && question.subject === "زبان انگلیسی")
-      .map(({ track, grade, subject, chapter, sourceStatus }) => ({ track, grade, subject, chapter, sourceStatus }));
+      .map((question) => question);
     const catalog = buildGradeSpecificCatalog(rows);
     const book = catalog.find((item) =>
       item.grade === "یازدهم" && item.track === "عمومی" && item.subject === "زبان انگلیسی"
@@ -2751,7 +2766,7 @@ describe("curriculum and assessment question bank", () => {
   it("maps all 18 official Grade 11 Persian lessons and preserves the eight chapter groupings", () => {
     const rows = verifiedQuestions
       .filter((question) => question.grade === "یازدهم")
-      .map(({ track, grade, subject, chapter, sourceStatus }) => ({ track, grade, subject, chapter, sourceStatus }));
+      .map((question) => question);
     const catalog = buildGradeSpecificCatalog(rows);
     const persian = catalog.find((book) =>
       book.grade === "یازدهم" && book.track === "عمومی" && book.subject === "فارسی"
@@ -2846,7 +2861,7 @@ describe("curriculum and assessment question bank", () => {
   it("audits every eligible Grade 11 book and confirms all lessons meet target", () => {
     const rows = verifiedQuestions
       .filter((question) => question.grade === "یازدهم")
-      .map(({ track, grade, subject, chapter, sourceStatus }) => ({ track, grade, subject, chapter, sourceStatus }));
+      .map((question) => question);
     const catalog = buildGradeSpecificCatalog(rows);
     const eligibleBooks = catalog.filter((book) =>
       book.grade === "یازدهم" && isGrade11AssessmentSubjectEligible(book.track, book.subject)
@@ -3357,7 +3372,18 @@ it("completes all three shared Grade 12 Vision 3 lessons with five verified ques
     expect(pending.every((question) => question.sourceStatus === "pending-review")).toBe(true);
     expect(pending.every((question) => question.reviewerNote?.includes("pending-review"))).toBe(true);
     expect(pending.every((question) => !isStudentAssessmentQuestionVisible(question))).toBe(true);
-    expect(isStudentAssessmentQuestionVisible({ sourceStatus: "curriculum-verified" })).toBe(true);
+    expect(isStudentAssessmentQuestionVisible({
+      sourceStatus: "curriculum-verified",
+      verificationStatus: "verified",
+      prompt: "بر اساس متن کتاب درسی، کدام گزاره صحیح است؟",
+      options: ["گزینه الف", "گزینه ب", "گزینه ج", "گزینه د"],
+      correctIndex: 0,
+      explanation: "پاسخ با استناد به محتوای مشخص کتاب درسی توضیح داده شده است.",
+      sourceTitle: "کتاب رسمی زیست‌شناسی دوازدهم",
+      sourceUrl: "https://www.roshd.ir/",
+      sourceQuestionNumber: "درس ۱، سؤال ۱",
+      reviewerNote: "صورت سؤال و پاسخ با متن منبع رسمی تطبیق داده شده است."
+    })).toBe(true);
     const coverage = buildGradeSpecificCatalog(verifiedQuestions).find((item) =>
       item.grade === "دوازدهم" && item.track === "تجربی" && item.subject === "زیست‌شناسی"
     );
