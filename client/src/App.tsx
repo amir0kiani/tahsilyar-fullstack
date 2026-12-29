@@ -422,6 +422,41 @@ function NewPlanPanel({ answers, userName, onCancel, onGenerated }: { answers: R
   return <div className="new-plan-panel card"><div className="new-plan-heading"><div><p className="eyebrow">تولید برنامهٔ جدید</p><h2>{userName}، این بار چه برنامه‌ای می‌خواهی؟</h2><p>نام و پایه و رشتهٔ ذخیره‌شده حفظ می‌شوند و فقط تنظیمات برنامه را دوباره مشخص می‌کنی.</p></div><button className="back-button" onClick={onCancel}>انصراف</button></div><div className="new-plan-fields"><label>ساعت مطالعهٔ روزانه<input value={hours} onChange={(event) => setHours(event.target.value)} placeholder="مثلاً ۴ ساعت" /></label><label>هدف آزمون<input value={examGoal} onChange={(event) => setExamGoal(event.target.value)} placeholder="کنکور، نهایی یا هر دو" /></label></div><div className="range-picker compact">{([{ value: "today", label: "امروز" }, { value: "tomorrow", label: "فردا" }, { value: "week", label: "هفت روز آینده" }] as Array<{ value: PlanRange; label: string }>).map((option) => <button key={option.value} className={range === option.value ? "selected" : ""} onClick={() => setRange(option.value)}>{option.label}</button>)}</div><button className="primary-button" disabled={!canGenerate || planMutation.isPending} onClick={generate}>{planMutation.isPending ? "در حال تولید برنامه..." : "تولید برنامهٔ جدید"}<Icon name="arrow_back" size={18} /></button></div>;
 }
 
+function StudyPlanWizard({ step, answers, draftPlan, isGenerating, isConfirming, onAnswer, onBack, onNext, onConfirm, onCancel, onGoToStep }: {
+  step: number;
+  answers: Record<number, string>;
+  draftPlan: GeneratedPlan | null;
+  isGenerating: boolean;
+  isConfirming: boolean;
+  onAnswer: (value: string) => void;
+  onBack: () => void;
+  onNext: () => void;
+  onConfirm: () => void;
+  onGoToStep: (step: number) => void;
+  onCancel: () => void;
+}) {
+  const current = plannerSteps[step];
+  if (draftPlan) return <div className="screen planner-screen">
+    <div className="planner-header"><div><p className="eyebrow">پیش‌نمایش برنامه</p><h1>برنامهٔ هفتگی <em>آماده است.</em></h1><p className="section-subtitle">برنامهٔ فعلی تا زمان تأیید تو بدون تغییر باقی می‌ماند.</p></div><div className="planner-badge"><Icon name="auto_awesome" size={18} /><span>پیش‌نمایش</span></div></div>
+    <section className="planner-card card"><div className="planner-question"><h2>{draftPlan.title}</h2><p>{draftPlan.summary}</p>{draftPlan.focusTip && <p className="muted-label">{draftPlan.focusTip}</p>}
+      <div className="session-list">{draftPlan.sessions.map((session, index) => <article className="session-row" key={session.id ?? index}><div className="session-info"><strong>{session.day} · {session.subject}</strong><span>{session.topic}</span></div><div className="session-time"><strong>{session.start} تا {session.end}</strong><span>{session.duration}</span></div></article>)}</div>
+      <div className="schedule-note"><p><strong>پیش از جایگزینی</strong><span>با تأیید نهایی، برنامهٔ درسی فعلی و جلسه‌های آن حذف و این برنامه جایگزین می‌شود. اگر انصراف بدهی، برنامهٔ فعلی حفظ خواهد شد.</span></p></div>
+      <div className="wizard-actions"><button className="back-button" onClick={onCancel} disabled={isConfirming}>انصراف و حفظ برنامهٔ فعلی</button><button className="primary-button" onClick={onConfirm} disabled={isConfirming}>{isConfirming ? "در حال ثبت برنامه..." : "تأیید و جایگزینی برنامهٔ فعلی"}<Icon name="check" size={18} /></button></div>
+    </div></section>
+  </div>;
+  const isReview = step === plannerSteps.length - 1;
+  const isOptional = step === 4;
+  return <div className="screen planner-screen">
+    <div className="planner-header"><div><p className="eyebrow">ساخت برنامهٔ هفتگی</p><h1>برنامه‌ریزی با <em>شناخت تو</em> شروع می‌شود.</h1><p className="section-subtitle">هفت مرحلهٔ کوتاه؛ اطلاعات قبلی تا جای ممکن دوباره پرسیده نمی‌شوند.</p></div><div className="planner-badge"><Icon name="psychology" size={18} /><span>مرحلهٔ {step + 1} از ۷</span></div></div>
+    <div className="wizard-progress">{plannerSteps.map((item, index) => <div key={item.title} className={`wizard-dot ${index === step ? "current" : ""} ${index < step ? "done" : ""}`}><span>{index < step ? <Icon name="done" size={14} /> : index + 1}</span><small>{item.title}</small></div>)}</div>
+    <section className="planner-card card"><div className="planner-question"><span className="step-label">{current.eyebrow}</span><h2>{current.question}</h2>
+      {isReview ? <div className="profile-answer-list">{plannerSteps.slice(0, 6).map((item, index) => <div key={item.title}><span>{item.title}</span><strong>{answers[index]?.trim() || (index === 4 ? "پاسخی ثبت نشده؛ این مرحله اختیاری است." : "اطلاعات ثبت نشده")}</strong><button className="text-button" onClick={() => onGoToStep(index)}>اصلاح</button></div>)}</div> : <textarea value={answers[step] || ""} onChange={(event) => onAnswer(event.target.value)} placeholder={isOptional ? "در صورت تمایل، اینجا بنویس..." : "پاسخت را با جزئیات لازم بنویس..."} rows={6} />}
+      {isOptional && <p className="muted-label">این مرحله کاملاً اختیاری است و می‌توانی بدون پاسخ ادامه بدهی.</p>}
+      <div className="wizard-actions"><button className="back-button" onClick={onBack} disabled={step === 0 || isGenerating}><Icon name="arrow_forward" size={18} />قبلی</button><button className="primary-button" onClick={onNext} disabled={isGenerating || isConfirming || (!isReview && !isOptional && !answers[step]?.trim())}>{isGenerating ? "در حال تولید پیش‌نمایش..." : isReview ? "تولید برنامهٔ هفتگی" : "ادامه"}<Icon name="arrow_back" size={18} /></button></div>
+    </div></section>
+  </div>;
+}
+
 function CompanionScreen({ step, current, answers, answered, messages, chatInput, planRange, onPlanRangeChange, onChatInput, onSendMessage, isSending, onAnswer, onNext, isGenerating, newPlanMode, onStartNewPlan, onCancelNewPlan, onGeneratedNewPlan, onClearChat, isClearingChat }: { step: number; current: PlannerStep; answers: Record<number, string>; answered: boolean; messages: ChatMessage[]; chatInput: string; planRange: PlanRange; onPlanRangeChange: (range: PlanRange) => void; onChatInput: (value: string) => void; onSendMessage: () => void; isSending: boolean; onAnswer: (value: string) => void; onNext: (answer?: string) => void; isGenerating: boolean; newPlanMode: boolean; onStartNewPlan: () => void; onCancelNewPlan: () => void; onGeneratedNewPlan: (plan: GeneratedPlan, answers: Record<number, string>) => void; onClearChat: () => void; isClearingChat: boolean }) {
   const [draft, setDraft] = useState(answers[step] || "");
   useEffect(() => { setDraft(answers[step] || ""); }, [step, answers]);
