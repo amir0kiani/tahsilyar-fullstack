@@ -150,10 +150,11 @@ export async function discardStudyPlanDraft(input: { userId: number; draftId: nu
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   return db.transaction(async (tx) => {
-    const deletedPlan = await tx.delete(studyPlans)
+    const claimedDraft = await tx.update(studyPlans).set({ status: "archived" })
       .where(and(eq(studyPlans.id, input.draftId), eq(studyPlans.userId, input.userId), eq(studyPlans.status, "draft")));
-    if (Number(deletedPlan[0].affectedRows ?? 0) !== 1) return false;
+    if (Number(claimedDraft[0].affectedRows ?? 0) !== 1) return false;
     await tx.delete(studySessions).where(and(eq(studySessions.planId, input.draftId), eq(studySessions.userId, input.userId)));
+    await tx.delete(studyPlans).where(and(eq(studyPlans.id, input.draftId), eq(studyPlans.userId, input.userId), eq(studyPlans.status, "archived")));
     return true;
   });
 }
