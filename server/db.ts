@@ -129,15 +129,16 @@ export async function confirmStudyPlanDraft(input: { userId: number; draftId: nu
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   return db.transaction(async (tx) => {
+    const activation = await tx.update(studyPlans).set({ status: "active" })
+      .where(and(eq(studyPlans.id, input.draftId), eq(studyPlans.userId, input.userId), eq(studyPlans.status, "draft")));
+    if (Number(activation[0].affectedRows ?? 0) !== 1) return undefined;
     const drafts = await tx.select().from(studyPlans)
-      .where(and(eq(studyPlans.id, input.draftId), eq(studyPlans.userId, input.userId), eq(studyPlans.status, "draft")))
+      .where(and(eq(studyPlans.id, input.draftId), eq(studyPlans.userId, input.userId), eq(studyPlans.status, "active")))
       .limit(1);
     const draft = drafts[0];
-    if (!draft) return undefined;
+    if (!draft) throw new Error("Activated study plan draft could not be read");
     await tx.delete(studySessions).where(and(eq(studySessions.userId, input.userId), ne(studySessions.planId, input.draftId)));
     await tx.delete(studyPlans).where(and(eq(studyPlans.userId, input.userId), ne(studyPlans.id, input.draftId)));
-    await tx.update(studyPlans).set({ status: "active" })
-      .where(and(eq(studyPlans.id, input.draftId), eq(studyPlans.userId, input.userId), eq(studyPlans.status, "draft")));
     const sessions = await tx.select().from(studySessions)
       .where(and(eq(studySessions.planId, input.draftId), eq(studySessions.userId, input.userId)))
       .orderBy(asc(studySessions.id));
@@ -149,12 +150,10 @@ export async function discardStudyPlanDraft(input: { userId: number; draftId: nu
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   return db.transaction(async (tx) => {
-    const drafts = await tx.select({ id: studyPlans.id }).from(studyPlans)
-      .where(and(eq(studyPlans.id, input.draftId), eq(studyPlans.userId, input.userId), eq(studyPlans.status, "draft")))
-      .limit(1);
-    if (!drafts.length) return false;
+    const deletedPlan = await tx.delete(studyPlans)
+      .where(and(eq(studyPlans.id, input.draftId), eq(studyPlans.userId, input.userId), eq(studyPlans.status, "draft")));
+    if (Number(deletedPlan[0].affectedRows ?? 0) !== 1) return false;
     await tx.delete(studySessions).where(and(eq(studySessions.planId, input.draftId), eq(studySessions.userId, input.userId)));
-    await tx.delete(studyPlans).where(and(eq(studyPlans.id, input.draftId), eq(studyPlans.userId, input.userId), eq(studyPlans.status, "draft")));
     return true;
   });
 }
