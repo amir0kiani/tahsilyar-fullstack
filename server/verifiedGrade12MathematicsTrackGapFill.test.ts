@@ -39,7 +39,7 @@ describe("Grade 12 mathematics-track verified question bank gap fill", () => {
   it("does not repeat an existing Grade 12 math-track question prompt", () => {
     const newIds = new Set(verifiedGrade12MathTrackGapFill.map((q) => q.id));
     const normalize = (value: string) =>
-      value.toLocaleLowerCase("fa").replace(/[\\s\\p{P}\\p{S}]+/gu, "");
+      value.toLocaleLowerCase("fa").replace(/[\s\p{P}\p{S}]+/gu, "");
     const existingPrompts = new Set(
       verifiedQuestions
         .filter((q) =>
@@ -54,6 +54,27 @@ describe("Grade 12 mathematics-track verified question bank gap fill", () => {
       .filter((q) => existingPrompts.has(normalize(q.prompt)))
       .map((q) => q.id + " :: " + q.prompt);
     expect(duplicates).toEqual([]);
+  });
+
+  it("keeps determinant, GCD, and remainder keys consistent with their explanations", () => {
+    const byId = new Map(verifiedGrade12MathTrackGapFill.map((q) => [q.id, q]));
+
+    const determinant = byId.get("g12-math-geometry-matrix-03");
+    expect(determinant?.correctIndex).toBe(0);
+    expect(determinant?.options[0]).toBe("−۱");
+    expect(determinant?.explanation).toContain("۱×۵−۲×۳=۵−۶=−۱");
+
+    const gcd = byId.get("g12-math-discrete-number-02");
+    expect(gcd?.correctIndex).toBe(3);
+    expect(gcd?.options[3]).toBe("۴۲");
+    expect(gcd?.explanation).toContain("۱۲۶=۸۴×۱+۴۲");
+    expect(gcd?.explanation).toContain("۸۴=۴۲×۲+۰");
+
+    const remainder = byId.get("g12-math-calculus-function-04");
+    expect(remainder?.prompt).toContain("P(x)=x²+3x+5");
+    expect(remainder?.correctIndex).toBe(3);
+    expect(remainder?.options[3]).toBe("۱۵");
+    expect(remainder?.explanation).toContain("P(۲)=۲²+۳×۲+۵=۴+۶+۵=۱۵");
   });
 
   it("registers the batch exactly once in the consolidated question bank", () => {
