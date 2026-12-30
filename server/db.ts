@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, like, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, like, ne, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   academicGoals,
@@ -94,6 +94,71 @@ export async function createStudyPlan(input: { userId: number; title: string; su
   });
 }
 
+/** Atomically replace all prior plans for a user after explicit client confirmation. */
+export async function replaceStudyPlan(input: { userId: number; title: string; summary: string; focusTip: string; inputSnapshot: Record<string, unknown>; sessions: Array<{ subject: string; topic: string; day: string; start: string; end: string; duration: string; reason: string }> }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  return db.transaction(async (tx) => {
+    await tx.delete(studySessions).where(eq(studySessions.userId, input.userId));
+    await tx.delete(studyPlans).where(eq(studyPlans.userId, input.userId));
+    const planResult = await tx.insert(studyPlans).values({ userId: input.userId, title: input.title, summary: input.summary, focusTip: input.focusTip, inputSnapshot: input.inputSnapshot });
+    const planId = Number(planResult[0].insertId);
+    if (input.sessions.length) {
+      await tx.insert(studySessions).values(input.sessions.map((session) => ({ ...session, planId, userId: input.userId })));
+    }
+    return { planId, ...input, createdAt: new Date() };
+  });
+}
+
+/** Save a generated plan as a private draft; never changes the active plan. */
+export async function createStudyPlanDraft(input: { userId: number; title: string; summary: string; focusTip: string; inputSnapshot: Record<string, unknown>; sessions: Array<{ subject: string; topic: string; day: string; start: string; end: string; duration: string; reason: string }> }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  return db.transaction(async (tx) => {
+    const planResult = await tx.insert(studyPlans).values({ userId: input.userId, title: input.title, summary: input.summary, focusTip: input.focusTip, inputSnapshot: input.inputSnapshot, status: "draft" });
+    const planId = Number(planResult[0].insertId);
+    if (input.sessions.length) {
+      await tx.insert(studySessions).values(input.sessions.map((session) => ({ ...session, planId, userId: input.userId })));
+    }
+    return { planId };
+  });
+}
+
+/** Activate a user's own draft and remove older plans atomically after explicit confirmation. */
+export async function confirmStudyPlanDraft(input: { userId: number; draftId: number }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  return db.transaction(async (tx) => {
+    const activation = await tx.update(studyPlans).set({ status: "active" })
+      .where(and(eq(studyPlans.id, input.draftId), eq(studyPlans.userId, input.userId), eq(studyPlans.status, "draft")));
+    if (Number(activation[0].affectedRows ?? 0) !== 1) return undefined;
+    const drafts = await tx.select().from(studyPlans)
+      .where(and(eq(studyPlans.id, input.draftId), eq(studyPlans.userId, input.userId), eq(studyPlans.status, "active")))
+      .limit(1);
+    const draft = drafts[0];
+    if (!draft) throw new Error("Activated study plan draft could not be read");
+    await tx.delete(studySessions).where(and(eq(studySessions.userId, input.userId), ne(studySessions.planId, input.draftId)));
+    await tx.delete(studyPlans).where(and(eq(studyPlans.userId, input.userId), ne(studyPlans.id, input.draftId)));
+    const sessions = await tx.select().from(studySessions)
+      .where(and(eq(studySessions.planId, input.draftId), eq(studySessions.userId, input.userId)))
+      .orderBy(asc(studySessions.id));
+    return { ...draft, status: "active" as const, sessions };
+  });
+}
+
+export async function discardStudyPlanDraft(input: { userId: number; draftId: number }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  return db.transaction(async (tx) => {
+    const claimedDraft = await tx.update(studyPlans).set({ status: "archived" })
+      .where(and(eq(studyPlans.id, input.draftId), eq(studyPlans.userId, input.userId), eq(studyPlans.status, "draft")));
+    if (Number(claimedDraft[0].affectedRows ?? 0) !== 1) return false;
+    await tx.delete(studySessions).where(and(eq(studySessions.planId, input.draftId), eq(studySessions.userId, input.userId)));
+    await tx.delete(studyPlans).where(and(eq(studyPlans.id, input.draftId), eq(studyPlans.userId, input.userId), eq(studyPlans.status, "archived")));
+    return true;
+  });
+}
+
 export async function getStudyPlanById(userId: number, planId: number) {
   const db = await getDb();
   if (!db) return undefined;
@@ -112,7 +177,7 @@ export async function getLatestStudyPlan(userId: number) {
   const db = await getDb();
   if (!db) return undefined;
   const plans = await db.select().from(studyPlans)
-    .where(eq(studyPlans.userId, userId))
+    .where(and(eq(studyPlans.userId, userId), eq(studyPlans.status, "active")))
     .orderBy(desc(studyPlans.createdAt), desc(studyPlans.id))
     .limit(1);
   const plan = plans[0];

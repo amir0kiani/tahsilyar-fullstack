@@ -17,6 +17,9 @@ const dbMocks = vi.hoisted(() => ({
   addConversationMessage: vi.fn(),
   upsertStudentProfile: vi.fn(),
   createStudyPlan: vi.fn(),
+  createStudyPlanDraft: vi.fn(),
+  confirmStudyPlanDraft: vi.fn(),
+  discardStudyPlanDraft: vi.fn(),
   getLatestStudyPlan: vi.fn(),
   getStudyPlanById: vi.fn(),
   getAcademicMastery: vi.fn(),
@@ -79,6 +82,14 @@ describe("study AI procedures", () => {
     dbMocks.upsertStudentProfile.mockResolvedValue(undefined);
     dbMocks.createStudyPlan.mockReset();
     dbMocks.createStudyPlan.mockResolvedValue({ planId: 99 });
+    dbMocks.createStudyPlanDraft.mockReset();
+    dbMocks.createStudyPlanDraft.mockResolvedValue({ planId: 100 });
+    dbMocks.confirmStudyPlanDraft.mockReset();
+    dbMocks.confirmStudyPlanDraft.mockResolvedValue({ id: 100, status: "active", sessions: [] });
+    dbMocks.discardStudyPlanDraft.mockReset();
+    dbMocks.discardStudyPlanDraft.mockResolvedValue(true);
+    dbMocks.discardStudyPlanDraft.mockReset();
+    dbMocks.discardStudyPlanDraft.mockResolvedValue(true);
     dbMocks.getLatestStudyPlan.mockReset();
     dbMocks.getLatestStudyPlan.mockImplementation(async () => {
       const calls = dbMocks.createStudyPlan.mock.calls;
@@ -96,11 +107,13 @@ describe("study AI procedures", () => {
     });
     dbMocks.getStudyPlanById.mockReset();
     dbMocks.getStudyPlanById.mockImplementation(async (_userId: number, _planId: number) => {
-      const calls = dbMocks.createStudyPlan.mock.calls;
-      const latest = calls[calls.length - 1]?.[0];
+      const draftCalls = dbMocks.createStudyPlanDraft.mock.calls;
+      const normalCalls = dbMocks.createStudyPlan.mock.calls;
+      const latest = _planId === 100 ? draftCalls[draftCalls.length - 1]?.[0] : normalCalls[normalCalls.length - 1]?.[0];
       if (!latest) return null;
       return {
         id: _planId,
+        status: _planId === 100 ? "draft" : "active",
         title: latest.title,
         summary: latest.summary,
         focusTip: latest.focusTip,
@@ -193,11 +206,33 @@ describe("study AI procedures", () => {
     expect(result.title).toBe("برنامهٔ هفتگی ثبت‌شده");
     expect(result.sessions[0].subject).toBe("BIO-01|زیست‌شناسی");
     expect(new Set(result.sessions.map((session) => session.day)).size).toBe(7);
-    expect(dbMocks.createStudyPlan).toHaveBeenCalledOnce();
+    expect(dbMocks.createStudyPlanDraft).toHaveBeenCalledOnce();
+    expect(dbMocks.confirmStudyPlanDraft).not.toHaveBeenCalled();
+    expect(dbMocks.createStudyPlan).not.toHaveBeenCalled();
     expect(dbMocks.upsertStudentProfile).toHaveBeenCalledWith(expect.objectContaining({ userId: 42 }));
     expect(invokeLLMMock.mock.calls[0][0].responseFormat).toBeDefined();
     expect(invokeLLMMock.mock.calls[0][0].messages[0].content).not.toContain("## اطلاعات تحصیلی ثبت‌شده");
     expect(invokeLLMMock.mock.calls[0][0].messages[1].content).toContain("پاسخ‌های فرم برنامه‌ریزی");
+  });
+
+  it("does not replace the active plan during generation and only activates a draft after explicit confirmation", async () => {
+    const caller = appRouter.createCaller(createContext());
+    const confirmed = await caller.study.confirmPlan({ draftId: 100 });
+    expect(dbMocks.confirmStudyPlanDraft).toHaveBeenCalledWith({ userId: 42, draftId: 100 });
+    expect(confirmed.status).toBe("active");
+  });
+
+  it("does not allow a user to confirm another user's draft", async () => {
+    dbMocks.confirmStudyPlanDraft.mockResolvedValueOnce(undefined);
+    const caller = appRouter.createCaller(createContext());
+    await expect(caller.study.confirmPlan({ draftId: 100 })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(dbMocks.confirmStudyPlanDraft).toHaveBeenCalledWith({ userId: 42, draftId: 100 });
+  });
+
+  it("discards only the authenticated user's unconfirmed draft", async () => {
+    const caller = appRouter.createCaller(createContext());
+    await expect(caller.study.discardPlanDraft({ draftId: 100 })).resolves.toEqual({ discarded: true });
+    expect(dbMocks.discardStudyPlanDraft).toHaveBeenCalledWith({ userId: 42, draftId: 100 });
   });
 
   it("uses the persisted structured plan as the exact content of a weekly chat plan update", async () => {
